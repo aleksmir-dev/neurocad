@@ -37,7 +37,7 @@ dependencies = [
     "fastapi",
     "starlette",
     "uvicorn[standard]",
-    "sqlalchemy",
+    "sqlalchemy[asyncio]",
     "pydantic[email]",
     "pydantic-settings",
     "python-jose[cryptography]",
