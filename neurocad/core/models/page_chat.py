@@ -60,6 +60,33 @@ class PageChat(Base):
         server_default="0",
     )
 
+    # Hypothesis about which agent the router is asking the
+    # question FOR. Set on clarifying questions (is_quest=1)
+    # and on every assistant message that belongs to an active
+    # Run (continuation markers).
+    #
+    #   "create"       — _05_create (landing page)
+    #   "personal"     — _04_personal (portfolio)
+    #   "edit"         — _02_edit (selected element)
+    #   "doc"          — _06_doc (documentation)
+    #   "base"         — _07_base (base template)
+    #   "article"      — _08_article (longread)
+    #   "update"       — _09_update (whole-page update)
+    #   "create-step"  — intermediate steps of _05_create
+    #   "none"         — router's canned reply (not a Run)
+    #   NULL           — a plain message, not tied to an agent
+    #
+    # Purpose: _find_active_run_id scans the tail of the history
+    # for the last assistant message with a run_id and a known
+    # hypothesis. If the hypothesis is one of the above, that
+    # run_id is treated as an active Run continuation. If it is
+    # something else (e.g. "none"), the message is not a Run
+    # marker and the scan continues deeper.
+    hypothesis: Mapped[Optional[str]] = mapped_column(
+        String(64),
+        nullable=True,
+    )
+
     # Model that generated the reply (for assistant messages),
     # e.g. 'deepseek-chat'.
     model: Mapped[Optional[str]] = mapped_column(String(50))

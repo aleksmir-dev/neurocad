@@ -1,0 +1,157 @@
+# core/engine/lib/llm/websocket/chat/_05_create.py
+
+"""_run_agent_05_create — создание страницы (цикл plan → base → effects → done)."""
+
+from typing import Any, Dict, List, Optional
+
+from fastapi import WebSocket
+
+
+class CreateMixin:
+    """_run_agent_05_create: непрерывный цикл до финала."""
+
+    @staticmethod
+    def _section_payload(result: dict) -> Dict[str, str]:
+        """Достать html/css одной секции из state (для _05_create)."""
+        section = result.get("section") or ""
+        state = result.get("state") or {}
+        css = ""
+        html = ""
+        if section:
+            css = (state.get("css_by_section") or {}).get(section, "") or ""
+            full_html = state.get("html") or ""
+            if full_html:
+                try:
+                    from neurocad.core.engine.lib.llm.agents._05_create.html_ops import (
+                        extract_section,
+                    )
+                    html = extract_section(full_html, section) or ""
+                except Exception:
+                    html = ""
+        return {"html": html, "css": css}
+
+    async def _run_agent_05_create(
+        self,
+        websocket: WebSocket,
+        page_id: int,
+        user_id: Optional[int],
+        run_id: int,
+        user_message: str,
+        provider: Any,
+        current_html: Optional[str],
+        emit: Any,
+        log: Any,
+        first_result: Optional[dict] = None,
+        history: Optional[List[Dict[str, Any]]] = None,
+    ) -> None:
+        """Выполняет шаги _05_create (plan, base, effects) в цикле до финала."""
+        from neurocad.core.engine.lib.llm.disp.service import (
+            CoreEngineLibLlmDispService,
+        )
+        from ...service import CoreEngineLibWordLlmService
+
+        MAX_STEPS = 40
+        step_count = 0
+        current_run_id = run_id
+        result = first_result
+        history = history or []
+        prompt_for_step = user_message
+
+        while step_count < MAX_STEPS:
+            step_count += 1
+
+            if result is None:
+                result = await CoreEngineLibLlmDispService.handle_request(
+                    provider=provider,
+                    user_message=prompt_for_step,
+                    user_id=user_id,
+                    run_id=current_run_id,
+                    history=history,
+                    selection=None,
+                    current_html=current_html,
+                    page_id=page_id,
+                    emit=emit,
+                    log=log,
+                )
+                await self._charge_tokens(websocket, provider)
+
+            rtype = result.get("type")
+            next_action = result.get("next_action")
+            done = bool(result.get("done"))
+            question = result.get("question")
+            section = result.get("section")
+            section_order = result.get("section_order")
+            state = result.get("state") or {}
+            current_run_id = result.get("run_id") or current_run_id
+
+            if state.get("brief_ready"):
+                prompt_for_step = ""
+
+            if rtype == "error":
+                await self._finish_error(
+                    websocket, current_run_id,
+                    result.get("message") or "Ошибка",
+                )
+                return
+
+            if question:
+                await self._handle_route_question(
+                    websocket=websocket,
+                    page_id=page_id,
+                    run_id=current_run_id,
+                    question=question,
+                    hypothesis="create",
+                )
+                return
+
+            if section:
+                payload = self._section_payload(result)
+                await self._safe_send(
+                    websocket,
+                    {
+                        "type": "page_step",
+                        "run_id": current_run_id,
+                        "next_action": next_action,
+                        "section_name": section,
+                        "section_order": section_order,
+                        "html": payload["html"],
+                        "css": payload["css"],
+                        "done": done,
+                    },
+                )
+                try:
+                    await CoreEngineLibWordLlmService.save_chat_message(
+                        page_id=page_id,
+                        role="assistant",
+                        content=f"section:{section}",
+                        run_id=current_run_id,
+                    )
+                except Exception:
+                    pass
+
+            if done or next_action == "done":
+                final_msg = "Страница создана."
+                try:
+                    await CoreEngineLibWordLlmService.save_chat_message(
+                        page_id=page_id,
+                        role="assistant",
+                        content=final_msg,
+                        run_id=current_run_id,
+                    )
+                except Exception:
+                    pass
+                await self._safe_send(
+                    websocket,
+                    {"type": "assistant_message", "content": final_msg},
+                )
+                await self._safe_send(
+                    websocket, {"type": "done", "run_id": current_run_id},
+                )
+                return
+
+            result = None
+
+        await self._finish_error(
+            websocket, current_run_id,
+            "Превышено максимальное количество шагов генерации.",
+        )

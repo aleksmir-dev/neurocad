@@ -1,4 +1,4 @@
-// app/core/engine/lib/base/cards/edit.js
+// app/core/engine/lib/base/cards/edit/edit.js
 
 /**
  * Universal form for creating/editing cards.
@@ -19,6 +19,43 @@
  *   → selected src is stored in this.values[key].
  *
  * Other field types keep the standard label-above-input layout.
+ *
+ * extraButtons (all field types except checkbox)
+ * ----------------------------------------------
+ * Any field except `checkbox` may declare:
+ *
+ *     extraButtons: [{ label, className?, title?, onClick }]
+ *
+ *   - media fields:   buttons are rendered between "Выбрать" and
+ *                     "Очистить" (as before).
+ *   - other fields:   buttons are rendered in a flex row next to
+ *                     the field's <label> (label left, buttons
+ *                     right), wrapped in `.edit-label-row`.
+ *
+ * `onClick` receives the same context in both cases:
+ *
+ *     {
+ *       field,           — the field descriptor
+ *       getValue,        — () => current value of THIS field
+ *       getAllValues,    — () => snapshot of ALL current form values
+ *       setValue,        — (v) => update THIS field's value
+ *                          (media fields also update the preview)
+ *       setValueByKey,   — (key, v) => update ANY field's value
+ *       showError,       — (msg) => show an error under THIS field
+ *       showErrorByKey,  — (key, msg) => show an error under ANY field
+ *       clearError,      — () => clear the error under THIS field
+ *       clearErrorByKey, — (key) => clear the error under ANY field
+ *       button,          — the DOM node (for busy state, disable, ...)
+ *       pageId,          — the id of the card being edited, or null
+ *                          for the "create" form. Useful for
+ *                          server-side actions that need the page
+ *                          content (e.g. "✨ Генерировать" name /
+ *                          description from the actual page HTML).
+ *     }
+ *
+ * This is the ONLY extension point for field-level action buttons.
+ * BaseCardsEdit knows nothing about logos, LLM, or HTTP — callers
+ * provide the behaviour through this list.
  *
  * Entity-type marker on the form
  * ------------------------------
@@ -51,26 +88,6 @@
  * Default (no declaration): ['media'] — current behavior.
  *
  *   mediaSource: 'logos'               — which tab opens first
- *
- * Extra media buttons
- * -------------------
- * A media field may declare `extraButtons: [{ label, className,
- * onClick }]`. These buttons are rendered BETWEEN "Выбрать" and
- * "Очистить" (in the order given). `onClick` receives a context:
- *
- *     {
- *       field,          — the field descriptor
- *       getValue,       — () => current value of THIS field
- *       getAllValues,   — () => snapshot of ALL current form values
- *       setValue,       — (src) => update value + hidden input + preview
- *       showError,      — (msg) => show an error under this field
- *       clearError,     — () => clear the error under this field
- *       button,         — the DOM node (for busy state, disable, ...)
- *     }
- *
- * This is the ONLY extension point for media fields. BaseCardsEdit
- * itself knows nothing about logos, LLM, or HTTP — callers provide
- * the extra behaviour through this list.
  *
  * Structured submission errors
  * ----------------------------
@@ -177,7 +194,6 @@ export class BaseCardsEdit {
      * Create modal
      */
     _createModal() {
-        // Remove existing modal, if any
         const existing = document.querySelector('.core-engine-lib-base-cards-edit');
         if (existing) {
             existing.remove();
@@ -226,22 +242,8 @@ export class BaseCardsEdit {
         this.editBody.innerHTML = '';
         this.editBody.appendChild(form);
 
-        // Save form reference
         this.form = form;
 
-        // Tag .edit-body with the entity type so consumer
-        // stylesheets can scope rules to "folder form only"
-        // or "page form only" without having to know field names.
-        //
-        // The value comes from `this.values.card_type`, which was
-        // pre-filled from `initialData` (see BaseCards.initialData
-        // and initool.js → onAddFolder). It is set once at render
-        // time — the card type cannot be changed from within the
-        // form (the field is hidden), so there is no need to
-        // re-evaluate it on every change.
-        //
-        // Non-pages consumers (no `card_type` field) default to
-        // `--page`, and no existing rules change.
         const cardType = this.values?.card_type;
         this.editBody.classList.toggle(
             'edit-body--folder',
@@ -257,9 +259,12 @@ export class BaseCardsEdit {
      * Create field group.
      *
      * Three layouts:
-     *   - checkbox: label with embedded input (checkbox left, text right)
-     *   - media:    actions on the left, preview on the right
-     *   - others:   label on top, input below (standard)
+     *   - checkbox: label with embedded input (no extraButtons)
+     *   - media:    actions on the left (with extraButtons), preview
+     *               on the right
+     *   - others:   label on top, input below (standard). When the
+     *               field declares `extraButtons`, they are rendered
+     *               in a flex row next to the label.
      */
     _createFieldGroup(field) {
         if (field.type === 'checkbox') {
@@ -273,17 +278,59 @@ export class BaseCardsEdit {
         const group = document.createElement('div');
         group.className = 'edit-group';
 
-        // Label
-        const label = document.createElement('label');
-        label.className = 'edit-label';
-        label.textContent = field.label || field.key;
-        if (field.required) {
-            const req = document.createElement('span');
-            req.className = 'edit-required';
-            req.textContent = ' *';
-            label.appendChild(req);
+        const hasExtras = Array.isArray(field.extraButtons)
+            && field.extraButtons.length > 0;
+
+        if (hasExtras) {
+            // Label + action buttons share one flex row.
+            const row = document.createElement('div');
+            row.className = 'edit-label-row';
+
+            const label = document.createElement('label');
+            label.className = 'edit-label';
+            label.textContent = field.label || field.key;
+            if (field.required) {
+                const req = document.createElement('span');
+                req.className = 'edit-required';
+                req.textContent = ' *';
+                label.appendChild(req);
+            }
+            row.appendChild(label);
+
+            for (const btnSpec of field.extraButtons) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'edit-label-action ' + (btnSpec.className || '');
+                btn.textContent = btnSpec.label || 'Действие';
+                if (btnSpec.title) btn.title = btnSpec.title;
+
+                btn.addEventListener('click', async () => {
+                    if (typeof btnSpec.onClick !== 'function') return;
+                    try {
+                        await btnSpec.onClick(this._buildExtraContext(field, btn));
+                    } catch (err) {
+                        console.error('[BaseCardsEdit] extraButtons onClick error:', err);
+                        this._setError(field.key, err?.message || 'Ошибка');
+                    }
+                });
+
+                row.appendChild(btn);
+            }
+
+            group.appendChild(row);
+        } else {
+            // Plain label (no action buttons).
+            const label = document.createElement('label');
+            label.className = 'edit-label';
+            label.textContent = field.label || field.key;
+            if (field.required) {
+                const req = document.createElement('span');
+                req.className = 'edit-required';
+                req.textContent = ' *';
+                label.appendChild(req);
+            }
+            group.appendChild(label);
         }
-        group.appendChild(label);
 
         // Input
         const input = this._createInput(field);
@@ -299,29 +346,74 @@ export class BaseCardsEdit {
     }
 
     /**
+     * Build the context object passed to extraButtons.onClick.
+     *
+     * Universal across field types: `setValue` updates THIS field
+     * (media also updates the preview), `setValueByKey` updates ANY
+     * field in the form. Same for showError / clearError.
+     *
+     * `pageId` is the id of the card being edited (`initialData.id`),
+     * or null for the "create" form. Callers that need the actual
+     * page content server-side (e.g. "✨ Генерировать" name /
+     * description) can forward it to the backend.
+     *
+     * @param {Object} field
+     * @param {HTMLButtonElement} button
+     * @returns {Object}
+     */
+    _buildExtraContext(field, button) {
+        return {
+            field,
+            getValue: () => this.values[field.key],
+            getAllValues: () => ({ ...this.values }),
+            setValue: (v) => this._setMediaValue(field, v),
+            setValueByKey: (key, v) => this._setAnyFieldValue(key, v),
+            showError: (msg) => this._setError(field.key, msg),
+            showErrorByKey: (key, msg) => this._setError(key, msg),
+            clearError: () => this._clearError(field.key),
+            clearErrorByKey: (key) => this._clearError(key),
+            button,
+            pageId: this.initialData?.id ?? null,
+        };
+    }
+
+    /**
+     * Set any field's value and update the DOM. Used by extraButtons
+     * via setValueByKey(key, value) — for non-media fields.
+     *
+     * For media fields, prefer _setMediaValue (also updates preview).
+     *
+     * @param {string} key
+     * @param {*} value
+     */
+    _setAnyFieldValue(key, value) {
+        this.values[key] = value;
+
+        const inputEl = this.editBody?.querySelector(`[data-js="field-${key}"]`);
+        if (inputEl) {
+            if (inputEl.type === 'checkbox') {
+                inputEl.checked = !!value;
+            } else {
+                inputEl.value = value;
+            }
+        }
+
+        this._clearError(key);
+    }
+
+    /**
      * Create checkbox field group.
      *
-     * Layout:
-     *   <div class="edit-group edit-group--checkbox">
-     *     <label class="edit-label-checkbox">
-     *       <input type="checkbox" ...>
-     *       <span>Label text</span>
-     *     </label>
-     *     <span class="edit-error">...</span>
-     *   </div>
-     *
-     * The <label> wraps the checkbox, so clicking the text toggles
-     * the checkbox (native browser behavior).
+     * `extraButtons` are NOT rendered for checkboxes — the checkbox
+     * layout has no place for them, and no consumer needs that.
      */
     _createCheckboxGroup(field) {
         const group = document.createElement('div');
         group.className = 'edit-group edit-group--checkbox';
 
-        // Label wrapper — clickable, contains checkbox + text
         const label = document.createElement('label');
         label.className = 'edit-label-checkbox';
 
-        // Checkbox input
         const input = document.createElement('input');
         input.type = 'checkbox';
         input.className = 'edit-checkbox';
@@ -330,7 +422,6 @@ export class BaseCardsEdit {
         input.setAttribute('data-field', field.key);
         label.appendChild(input);
 
-        // Label text
         const text = document.createElement('span');
         text.className = 'edit-label-text';
         text.textContent = field.label || field.key;
@@ -344,13 +435,11 @@ export class BaseCardsEdit {
 
         group.appendChild(label);
 
-        // Error
         const error = document.createElement('span');
         error.className = 'edit-error';
         error.setAttribute('data-js', `error-${field.key}`);
         group.appendChild(error);
 
-        // Change handler
         input.addEventListener('change', () => {
             this._onFieldChange(field, input);
         });
@@ -361,30 +450,8 @@ export class BaseCardsEdit {
     /**
      * Create media field group.
      *
-     * Layout:
-     *   <div class="edit-group edit-group--media">
-     *     <label class="edit-label">...</label>
-     *     <div class="edit-media">
-     *       <div class="edit-media-actions">
-     *         <button class="edit-media-btn edit-media-btn-pick">Выбрать</button>
-     *         [... extraButtons ...]
-     *         <button class="edit-media-btn edit-media-btn-clear">Очистить</button>
-     *       </div>
-     *       <div class="edit-media-preview" data-js="preview-<key>">
-     *         <img> or placeholder
-     *       </div>
-     *     </div>
-     *     <input type="hidden" data-js="field-<key>" data-field="<key>">
-     *     <span class="edit-error">...</span>
-     *   </div>
-     *
-     * Actions on the LEFT, preview on the RIGHT.
-     * Click "Выбрать" opens BaseAssets picker (media library).
-     * Selected src is written to hidden input and shown in preview.
-     *
-     * `field.extraButtons` — optional array of additional buttons,
-     * rendered between "Выбрать" and "Очистить". See the module
-     * docstring for the onClick context.
+     * Actions (LEFT): Выбрать / [extraButtons] / Очистить.
+     * Preview (RIGHT): img or placeholder.
      */
     _createMediaGroup(field) {
         const group = document.createElement('div');
@@ -392,7 +459,6 @@ export class BaseCardsEdit {
 
         const value = this.values[field.key] || '';
 
-        // Label
         const label = document.createElement('label');
         label.className = 'edit-label';
         label.textContent = field.label || field.key;
@@ -404,11 +470,9 @@ export class BaseCardsEdit {
         }
         group.appendChild(label);
 
-        // Media container
         const media = document.createElement('div');
         media.className = 'edit-media';
 
-        // Actions (LEFT)
         const actions = document.createElement('div');
         actions.className = 'edit-media-actions';
 
@@ -421,33 +485,21 @@ export class BaseCardsEdit {
         });
         actions.appendChild(pickBtn);
 
-        // ---- Extra buttons (optional) ----
-        // Rendered between "Выбрать" and "Очистить", in order.
-        // Each entry is { label, className, onClick }.
-        // onClick receives a context object — see the module
-        // docstring for the full shape.
         if (Array.isArray(field.extraButtons)) {
             for (const btnSpec of field.extraButtons) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'edit-media-btn ' + (btnSpec.className || '');
                 btn.textContent = btnSpec.label || 'Действие';
+                if (btnSpec.title) btn.title = btnSpec.title;
 
                 btn.addEventListener('click', async () => {
                     if (typeof btnSpec.onClick !== 'function') return;
                     try {
-                        await btnSpec.onClick({
-                            field,
-                            getValue: () => this.values[field.key],
-                            getAllValues: () => ({ ...this.values }),
-                            setValue: (v) => this._setMediaValue(field, v),
-                            showError: (msg) => this._setError(field.key, msg),
-                            clearError: () => this._clearError(field.key),
-                            button: btn,
-                        });
-                    } catch (e) {
-                        console.error('[BaseCardsEdit] extraButtons onClick error:', e);
-                        this._setError(field.key, e?.message || 'Ошибка');
+                        await btnSpec.onClick(this._buildExtraContext(field, btn));
+                    } catch (err) {
+                        console.error('[BaseCardsEdit] extraButtons onClick error:', err);
+                        this._setError(field.key, err?.message || 'Ошибка');
                     }
                 });
 
@@ -466,7 +518,6 @@ export class BaseCardsEdit {
 
         media.appendChild(actions);
 
-        // Preview (RIGHT)
         const preview = document.createElement('div');
         preview.className = 'edit-media-preview';
         preview.setAttribute('data-js', `preview-${field.key}`);
@@ -485,7 +536,6 @@ export class BaseCardsEdit {
 
         group.appendChild(media);
 
-        // Hidden input — keeps value in the same shape as other fields
         const hidden = document.createElement('input');
         hidden.type = 'hidden';
         hidden.setAttribute('data-js', `field-${field.key}`);
@@ -493,7 +543,6 @@ export class BaseCardsEdit {
         hidden.value = value;
         group.appendChild(hidden);
 
-        // Error
         const error = document.createElement('span');
         error.className = 'edit-error';
         error.setAttribute('data-js', `error-${field.key}`);
@@ -504,21 +553,10 @@ export class BaseCardsEdit {
 
     /**
      * Open the media picker (BaseAssets) and update the field value.
-     *
-     * Sources are read from the field descriptor:
-     *   - field.mediaSources: ['media'] | ['logos'] | ['media','logos']
-     *   - field.mediaSource:  'media' | 'logos'  (legacy single-value)
-     * Default: ['media'].
-     *
-     * The initial tab is field.mediaSource if it is among the
-     * available sources, otherwise sources[0].
-     *
-     * @param {Object} field
      */
     async _openMediaPicker(field) {
         const version = window.coreEngine?.static_version || Date.now();
 
-        // ---- 1. Available sources ----
         let sources = ['media'];
         if (Array.isArray(field.mediaSources) && field.mediaSources.length) {
             sources = field.mediaSources.filter(s => s === 'media' || s === 'logos');
@@ -527,7 +565,6 @@ export class BaseCardsEdit {
             sources = ['logos'];
         }
 
-        // ---- 2. Initial tab ----
         const initialSource = sources.includes(field.mediaSource)
             ? field.mediaSource
             : sources[0];
@@ -547,8 +584,6 @@ export class BaseCardsEdit {
         } catch (e) {
             console.warn('[BaseCardsEdit] BaseAssets unavailable:', e);
 
-            // Fallback to a modal message if available — do not use
-            // native alert() in production UI.
             try {
                 const { createModal } = await import(
                     `/static/core/engine/lib/base/modal/index.js?v=${version}`
@@ -561,7 +596,6 @@ export class BaseCardsEdit {
                 }
             } catch (_) { /* ignore */ }
 
-            // Last-resort fallback.
             window.alert('Не удалось открыть медиатеку');
         }
     }
@@ -572,20 +606,15 @@ export class BaseCardsEdit {
      *   - update hidden input
      *   - update preview
      *   - clear error
-     *
-     * @param {Object} field
-     * @param {string} src
      */
     _setMediaValue(field, src) {
         this.values[field.key] = src;
 
-        // Hidden input
         const hidden = this.editBody.querySelector(`[data-js="field-${field.key}"]`);
         if (hidden) {
             hidden.value = src;
         }
 
-        // Preview
         const preview = this.editBody.querySelector(`[data-js="preview-${field.key}"]`);
         if (preview) {
             preview.innerHTML = '';
@@ -632,10 +661,6 @@ export class BaseCardsEdit {
                 emptyOpt.textContent = field.placeholder || 'Выберите...';
                 el.appendChild(emptyOpt);
 
-                // Support options as array OR as function.
-                // Function form is evaluated at render time — so dynamic
-                // lists (e.g. templates created after init) are always
-                // up to date.
                 const optionsList = typeof field.options === 'function'
                     ? field.options()
                     : field.options;
@@ -696,7 +721,6 @@ export class BaseCardsEdit {
 
         input.appendChild(el);
 
-        // Change handling
         el.addEventListener('change', () => {
             this._onFieldChange(field, el);
         });
@@ -792,7 +816,7 @@ export class BaseCardsEdit {
      * Show an error under a field.
      *
      * Counterpart to _clearError(). Used by extraButtons handlers
-     * (e.g. "Генерировать" in media fields) to report failures.
+     * to report failures.
      *
      * @param {string} key — field key
      * @param {string} msg — error message; empty string clears
@@ -856,17 +880,7 @@ export class BaseCardsEdit {
      * the full description:
      *
      *   1. Plain Error — { message: "..." }
-     *      The message is rendered as-is. Block auto-removes after
-     *      a moment.
-     *
-     *   2. Structured error — the server returned
-     *          { detail: { code, message, action? } }
-     *      and fetchJson copied those fields onto the Error
-     *      instance as `error.detail`. We render `detail.message`
-     *      and, if `detail.action` is present, an <a> link-button
-     *      under it. The block does NOT auto-remove when there is
-     *      an action — a follow-up link should stay until the user
-     *      clicks it or submits again.
+     *   2. Structured error — { detail: { code, message, action? } }
      *
      * This method has NO knowledge of specific error codes or
      * tariffs. Business logic (what "pages_exhausted" means, where
@@ -879,9 +893,6 @@ export class BaseCardsEdit {
     _showSubmitError(error) {
         const detail = error?.detail;
 
-        // ---- 1. Human-readable text ----
-        // Prefer `detail.message` (server-formatted), fall back to
-        // `error.message` (generic Error), then a hard-coded default.
         let text = 'Ошибка сохранения';
         if (detail && typeof detail === 'object' && detail.message) {
             text = String(detail.message);
@@ -889,7 +900,6 @@ export class BaseCardsEdit {
             text = String(error.message);
         }
 
-        // ---- 2. Optional action: { label, href } ----
         let action = null;
         if (detail && typeof detail === 'object' && detail.action) {
             const a = detail.action;
@@ -898,7 +908,6 @@ export class BaseCardsEdit {
             }
         }
 
-        // ---- 3. Build the block ----
         const box = document.createElement('div');
         box.className = 'edit-global-error';
 
@@ -917,9 +926,6 @@ export class BaseCardsEdit {
 
         this.editBody.prepend(box);
 
-        // Auto-remove only when there is no action button — a
-        // follow-up link should stay until the user clicks it or
-        // resubmits.
         if (!action) {
             setTimeout(() => box.remove(), 3000);
         }

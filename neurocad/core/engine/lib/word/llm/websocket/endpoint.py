@@ -155,8 +155,17 @@ class EndpointMixin:
                         )
                         continue
 
-                    history = await self._load_history(page_id)
+                    # IMPORTANT: persist the user message BEFORE loading
+                    # the history snapshot. Otherwise the `history` list
+                    # passed to the agent does NOT contain the current
+                    # message, and multi-step agents like _04_personal /
+                    # _05_create (whose `brief` stage reads `history` —
+                    # not `request.prompt`) cannot see the user's
+                    # request. Result: the agent asks "what's your
+                    # name?" even though the user just said "make a
+                    # personal page for Puss in Boots".
                     await self._persist_user_message(page_id, user_message)
+                    history = await self._load_history(page_id)
 
                     run = await self._create_run(
                         page_id=page_id,
@@ -218,10 +227,6 @@ class EndpointMixin:
                     user_message = msg.get("message", "").strip()
                     effect_id = (msg.get("effect_id") or "").strip()
                     effect_css = msg.get("effect_css") or ""
-                    # Current human label + list of ids already taken
-                    # by OTHER effects. Forwarded to the edit agent so
-                    # it can decide whether to propose a rename
-                    # (new_id + new_label).
                     effect_label = msg.get("effect_label") or None
                     raw_existing = msg.get("existing_effect_ids") or []
                     existing_effect_ids = [
@@ -255,8 +260,9 @@ class EndpointMixin:
                         f"existing={len(existing_effect_ids)}",
                     )
 
-                    history = await self._load_history(page_id)
+                    # Persist BEFORE load — same reason as `start`.
                     await self._persist_user_message(page_id, user_message)
+                    history = await self._load_history(page_id)
 
                     run = await self._create_run(
                         page_id=page_id,
@@ -346,11 +352,12 @@ class EndpointMixin:
                         f"existing={len(existing_effect_ids)}",
                     )
 
-                    history = await self._load_history(page_id)
+                    # Persist BEFORE load — same reason as `start`.
                     await self._persist_user_message(
                         page_id,
                         user_message or "переименование эффекта",
                     )
+                    history = await self._load_history(page_id)
 
                     run = await self._create_run(
                         page_id=page_id,
@@ -414,9 +421,6 @@ class EndpointMixin:
                     user_message = msg.get("message", "").strip()
                     previous_draft = msg.get("previous_draft") or None
 
-                    # Ids already registered in the palette. Passed to
-                    # the create_effect agent so it can tell the LLM
-                    # not to pick a colliding id.
                     raw_existing = msg.get("existing_effect_ids") or []
                     existing_effect_ids = [
                         str(x).strip()
@@ -437,8 +441,9 @@ class EndpointMixin:
                         f"[ws] create_effect existing={len(existing_effect_ids)}",
                     )
 
-                    history = await self._load_history(page_id)
+                    # Persist BEFORE load — same reason as `start`.
                     await self._persist_user_message(page_id, user_message)
+                    history = await self._load_history(page_id)
 
                     run = await self._create_run(
                         page_id=page_id,
@@ -575,7 +580,6 @@ class EndpointMixin:
         except Exception as e:
             print(f"[ws] cancel_run failed: {e}", flush=True)
 
-        # If we still hold the event in this process, set it.
         ev = self._cancel_events.get(active["id"])
         if ev:
             ev.set()

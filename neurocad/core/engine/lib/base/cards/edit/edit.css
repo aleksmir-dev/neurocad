@@ -20,6 +20,18 @@
  *   .edit-group--checkbox    — checkbox on the left, label on the right
  *   .edit-group--media       — buttons top-left, preview right
  *
+ * Label row (standard fields with extraButtons):
+ *   .edit-group
+ *     ├── .edit-label-row
+ *     │   ├── label.edit-label
+ *     │   └── button.edit-label-action (× N)
+ *     ├── .edit-input-wrapper
+ *     └── span.edit-error
+ *
+ *   .edit-label-action reuses the .edit-media-btn look, so an
+ *   action button next to a textarea looks identical to one next
+ *   to a media field.
+ *
  * Submission errors:
  *   .edit-global-error        — red box at the top of the body
  *     ├── .edit-global-error__text    — human-readable message
@@ -196,6 +208,44 @@
 }
 
 /* ============================================ */
+/* FIELD GROUP — label row (label + extra buttons) */
+/* ============================================ */
+
+/*
+ * Layout when a standard field (text / textarea / select / date /
+ * time / number) declares `extraButtons`:
+ *
+ *   .edit-group
+ *     ├── .edit-label-row          ← flex: label left, buttons right
+ *     │   ├── label.edit-label
+ *     │   └── button.edit-label-action (× N)
+ *     ├── .edit-input-wrapper
+ *     └── span.edit-error
+ *
+ * Rendered by _createFieldGroup() in edit.js. The action buttons
+ * share the .edit-media-btn look (see below), so "✨ Генерировать"
+ * next to a textarea is visually identical to "Генерировать" next
+ * to the logo media field.
+ */
+.core-engine-lib-base-cards-edit .edit-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+/* Inside the row the label loses its own bottom margin. */
+.core-engine-lib-base-cards-edit .edit-label-row .edit-label {
+    margin-bottom: 0;
+}
+
+/* Action button reuses .edit-media-btn look; only flex-shrink differs. */
+.core-engine-lib-base-cards-edit .edit-label-action {
+    flex-shrink: 0;
+}
+
+/* ============================================ */
 /* FIELD GROUP — checkbox (checkbox left)       */
 /* ============================================ */
 
@@ -286,7 +336,17 @@
     align-self: stretch;              /* stretch to the full height of the row */
 }
 
-.core-engine-lib-base-cards-edit .edit-media-btn {
+/*
+ * Shared button style — used by:
+ *   - .edit-media-btn       (Выбрать / [extraButtons] / Очистить in media fields)
+ *   - .edit-label-action    (extraButtons next to a label in standard fields)
+ *
+ * Keeping one selector list guarantees visual consistency between
+ * "Генерировать" next to the logo and "✨ Генерировать" next to
+ * the description textarea.
+ */
+.core-engine-lib-base-cards-edit .edit-media-btn,
+.core-engine-lib-base-cards-edit .edit-label-action {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -304,21 +364,25 @@
     text-align: center;
 }
 
-.core-engine-lib-base-cards-edit .edit-media-btn:hover {
+.core-engine-lib-base-cards-edit .edit-media-btn:hover,
+.core-engine-lib-base-cards-edit .edit-label-action:hover {
     background: #f1f5f9;
     border-color: #cbd5e1;
 }
 
-.core-engine-lib-base-cards-edit .edit-media-btn:active {
+.core-engine-lib-base-cards-edit .edit-media-btn:active,
+.core-engine-lib-base-cards-edit .edit-label-action:active {
     transform: scale(0.98);
 }
 
-.core-engine-lib-base-cards-edit .edit-media-btn:focus-visible {
+.core-engine-lib-base-cards-edit .edit-media-btn:focus-visible,
+.core-engine-lib-base-cards-edit .edit-label-action:focus-visible {
     outline: 2px solid #3b82f6;
     outline-offset: 2px;
 }
 
-.core-engine-lib-base-cards-edit .edit-media-btn:disabled {
+.core-engine-lib-base-cards-edit .edit-media-btn:disabled,
+.core-engine-lib-base-cards-edit .edit-label-action:disabled {
     opacity: 0.6;
     cursor: not-allowed;
 }
@@ -678,7 +742,8 @@
         height: 64px;
     }
 
-    .core-engine-lib-base-cards-edit .edit-media-btn {
+    .core-engine-lib-base-cards-edit .edit-media-btn,
+    .core-engine-lib-base-cards-edit .edit-label-action {
         padding: 5px 10px;
         font-size: 12px;
     }

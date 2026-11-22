@@ -18,11 +18,13 @@
  *                     patchPayloadNormalization, confirm, message
  *   ./loader.js     — loadFromServer, loadTemplates, loadCreatives,
  *                     loadPublicPagesUrl
- *   ./fields.js     — buildFields({ templates, creatives, makeLogoGeneratorButton })
+ *   ./fields.js     — buildFields({ templates, creatives,
+ *                     makeLogoGeneratorButton, makeNameGeneratorButton })
  *   ./card.js       — renderArticleCard, renderUpCard (pure HTML)
  *   ./copy.js       — copySelected (works on the current selection)
  *   ./move.js       — moveSelected (works on exactly one item)
  *   ./logo.js       — makeLogoGeneratorButton (media field button)
+ *   ./name.js       — makeNameGeneratorButton (description field button)
  *   ./title.js      — PagesTitle (header caption + "Заголовок" modal)
  *   ./statusbar.js  — PagesStatusbar (titlebar text + breadcrumbs
  *                     path + mobile-hide of the statusbar)
@@ -232,6 +234,7 @@ export class Pages {
             const [
                 { BaseCards },
                 { makeLogoGeneratorButton },
+                { makeNameGeneratorButton },
                 { PagesTitle },
                 { PagesStatusbar },
                 { EmptyArticlesHint, CardActionsHint },
@@ -244,6 +247,7 @@ export class Pages {
             ] = await Promise.all([
                 import(`../base/cards/cards.js?v=${version}`),
                 import(`./logo.js?v=${version}`),
+                import(`./name.js?v=${version}`),
                 import(`./title.js?v=${version}`),
                 import(`./statusbar.js?v=${version}`),
                 import(`./hint.js?v=${version}`),
@@ -349,11 +353,14 @@ export class Pages {
                 // The field list lives in ./fields.js — pure data,
                 // no logic. buildFields() only wires the two dynamic
                 // dropdowns (template_id, creative_id) to the arrays
-                // loaded above.
+                // loaded above, and the two action buttons
+                // (makeLogoGeneratorButton on `logo`,
+                //  makeNameGeneratorButton on `description`).
                 fields: buildFields({
                     templates: () => this._templates,
                     creatives: () => this._creatives,
                     makeLogoGeneratorButton,
+                    makeNameGeneratorButton,
                 }),
 
                 // ===== INITIAL DATA FOR "CREATE" FORM =====

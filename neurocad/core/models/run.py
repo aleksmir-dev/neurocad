@@ -23,43 +23,46 @@ class Run(Base):
       cancelled       → user pressed Stop
       failed          → error during any step, `error` is set
 
-    Every step writes its result to the corresponding column, so the
-    run can be resumed or inspected even if the WebSocket connection
-    dropped. This also makes the state visible to all uvicorn workers,
-    since it lives in the shared SQLite database.
+    Agent ownership
+    ---------------
+    Every run created by a `lib/llm/agents/_NN_*` agent stores its
+    folder name in `agent` (e.g. "_02_edit", "_04_personal").
+    Runs created by the legacy `word/llm/agent/*` pipeline leave
+    `agent` NULL. The dispatcher uses `agent` to route
+    continuations: when the client sends a message and the
+    endpoint finds an active run_id in the chat, the dispatcher
+    looks up `Run.agent` and calls the corresponding `_run_*`.
+
+    Soft delete
+    -----------
+    `is_delete` = 0 for live runs, 1 for soft-deleted. Cleanup
+    (cleanup_old_runs / _supersede_active_run) sets it to 1
+    instead of DELETE, so runs stay inspectable.
+
+    Optimistic lock
+    ---------------
+    `version` is incremented on every successful save (see
+    `_save_run` in the agents). A save that finds
+    `WHERE id = :id AND version = :expected` affects 0 rows →
+    RuntimeError("CONFLICT"). This prevents two concurrent
+    saves from overwriting each other.
+
+    Agent state
+    -----------
+    `state_json` is the agent's own JSON state — not interpreted
+    here. _02_edit stores EditState (brief_ready, analysis_done,
+    patch_done, mode, selector, html_patch, css_patch, …);
+    _09_update stores UpdateState (layers, sections, new_html,
+    new_css, current_html, current_css, …). Every agent owns
+    its own shape. The dispatcher treats it as an opaque blob.
 
     Brief
     -----
-    `brief` is a JSON blob collected during the clarification dialog
-    of an agent that asks questions before doing work (currently:
-    create_page). It accumulates the user's answers so the agent
-    does not have to re-parse the whole chat history on every turn.
-
-    Shape (all keys optional — the agent fills what it knows):
-
-        {
-          "genre":         "landing" | "longread" | "promo" |
-                           "personal" | "faq" | "menu" | null,
-          "topic":         "<short text>" | null,
-          "audience":      "<short text>" | null,
-          "blocks":        ["hero", "features", ...] | null,
-          "effects":       "fade" | "none" | "<short text>" | null,
-          "texts":         "<short text>" | null,
-          "footer":        "<short text>" | null,
-          "extras":        "<short text>" | null,
-          "asked":         ["genre", "topic", ...],   # what has
-                                                     # already been
-                                                     # asked
-          "ready":         false,                     # true when the
-                                                     # agent has
-                                                     # enough info
-        }
-
-    The agent updates `brief` after every user reply. When `ready`
-    becomes true, the agent stops asking and starts generating.
-
-    The brief is NOT used by the router. Only by agents that opt in
-    (see agent/create_page.py). Runs of other agents leave it NULL.
+    `brief` is a JSON blob collected during the clarification
+    dialog of an agent that asks questions before doing work
+    (legacy create_page). New agents (post-22.10) store their
+    clarification state in `state_json`, not `brief`. `brief` is
+    kept for backward compatibility with the legacy pipeline.
     """
     __tablename__ = "runs"
 
@@ -79,6 +82,10 @@ class Run(Base):
         nullable=True,
     )
 
+    # Which agent owns this run: "_02_edit", "_04_personal", …
+    # NULL for legacy runs created by word/llm/agent/*.
+    agent: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
     # Lifecycle
     status: Mapped[str] = mapped_column(
         String(32),
@@ -86,6 +93,12 @@ class Run(Base):
         default="pending",
     )
     step: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    # Optimistic lock — incremented on every successful save.
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    # Soft delete — 1 = deleted, 0 = live.
+    is_delete: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     # Input
     user_message: Mapped[str] = mapped_column(Text, nullable=False)
@@ -96,9 +109,12 @@ class Run(Base):
     filled: Mapped[Optional[str]] = mapped_column(Text)         # JSON
     effects: Mapped[Optional[str]] = mapped_column(Text)        # JSON
 
-    # Clarification dialog — see the class docstring.
-    # JSON: { genre, topic, audience, blocks, effects, texts,
-    #         footer, extras, asked, ready }
+    # Agent-specific JSON state (EditState, UpdateState, …).
+    # Opaque to the model layer — the owning agent interprets it.
+    state_json: Mapped[Optional[str]] = mapped_column(Text)     # JSON
+
+    # Clarification dialog (legacy create_page). New agents use
+    # state_json instead.
     brief: Mapped[Optional[str]] = mapped_column(Text)          # JSON
 
     # Final result
@@ -115,6 +131,9 @@ class Run(Base):
     __table_args__ = (
         Index('idx_runs_page_id', 'page_id'),
         Index('idx_runs_user_id', 'user_id'),
+        Index('idx_runs_agent', 'agent'),
+        Index('idx_runs_is_delete', 'is_delete'),
         Index('idx_runs_status', 'status'),
         Index('idx_runs_page_status', 'page_id', 'status'),
+        Index('idx_runs_agent_status', 'agent', 'status'),
     )

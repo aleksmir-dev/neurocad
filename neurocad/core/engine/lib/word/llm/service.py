@@ -359,7 +359,14 @@ class CoreEngineLibWordLlmService:
 
     @staticmethod
     async def load_chat_history(page_id: int) -> List[Dict[str, Any]]:
-        """Load full chat history by page, from old to new."""
+        """Load full chat history by page, from old to new.
+
+        Each item carries `hypothesis` (the agent hypothesis set by
+        the router on clarifying questions, or by an agent on its
+        own continuation markers). Empty string for old rows that
+        were written before the column existed — the caller treats
+        missing / empty hypothesis the same as None.
+        """
         async for session in get_db_sqlite():
             stmt = (
                 select(PageChat)
@@ -378,6 +385,7 @@ class CoreEngineLibWordLlmService:
                     "prompt_tokens": m.prompt_tokens,
                     "completion_tokens": m.completion_tokens,
                     "is_quest": m.is_quest,
+                    "hypothesis": m.hypothesis,
                     "created_at": m.created_at.isoformat() if m.created_at else None,
                 }
                 for m in rows
@@ -417,6 +425,7 @@ class CoreEngineLibWordLlmService:
         prompt_tokens: Optional[int] = None,
         completion_tokens: Optional[int] = None,
         is_quest: bool = False,
+        hypothesis: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """
         Save one chat message.
@@ -427,6 +436,14 @@ class CoreEngineLibWordLlmService:
         `content` — the user must see a clean question without
         any technical markers. Default False, so every existing
         caller keeps working unchanged.
+
+        `hypothesis` — agent hypothesis attached to the message
+        (e.g. "create" / "personal" / "edit" / "doc" / "base" /
+        "article" / "update" / "create-step" / "none"). Set by the
+        router on its clarifying questions; set by an agent on its
+        own continuation markers. Used by _find_active_run_id to
+        distinguish a Run marker from a plain assistant message.
+        Default None — old callers keep working unchanged.
         """
         async for session in get_db_sqlite():
             msg = PageChat(
@@ -437,6 +454,7 @@ class CoreEngineLibWordLlmService:
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 is_quest=1 if is_quest else 0,
+                hypothesis=hypothesis,
                 created_at=datetime.now(),
             )
             session.add(msg)
@@ -451,6 +469,7 @@ class CoreEngineLibWordLlmService:
                 "prompt_tokens": msg.prompt_tokens,
                 "completion_tokens": msg.completion_tokens,
                 "is_quest": msg.is_quest,
+                "hypothesis": msg.hypothesis,
                 "created_at": msg.created_at.isoformat() if msg.created_at else None,
             }
 

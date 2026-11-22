@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
 from ......auth.dependencies import get_current_user
-from .......utils.llm.factory import get_provider
+from neurocad.utils.llm.factory import get_provider
 from .schema import (
     CoreEngineLibLlmAgentsPersonalRequest,
     CoreEngineLibLlmAgentsPersonalResponse,

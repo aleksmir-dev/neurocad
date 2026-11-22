@@ -16,13 +16,14 @@
  *         templates: this._templates,
  *         creatives: this._creatives,
  *         makeLogoGeneratorButton,
+ *         makeNameGeneratorButton,
  *     }),
  *
  * Field order in the form is exactly the order of this array:
  *
  *   1. title          — main heading, required
  *   2. card_type      — page vs folder (hidden, default 'page')
- *   3. description    — short summary
+ *   3. description    — short summary (+ "✨ Генерировать" button)
  *   4. url            — external link (link cards)
  *   5. logo           — logo picker (+ generator button)
  *   6. is_template    — mark as base template
@@ -39,10 +40,28 @@
  * them, and edit.js → _renderForm for the edit-body--page /
  * edit-body--folder marker that controls the folder-only hiding.
  *
+ * Action buttons (extraButtons)
+ * -----------------------------
+ * Two fields carry extraButtons — small action buttons rendered
+ * by BaseCardsEdit either next to the label (standard fields) or
+ * between "Выбрать" / "Очистить" (media fields):
+ *
+ *   - logo         → makeLogoGeneratorButton()   (generate logo)
+ *   - description  → makeNameGeneratorButton()   (generate title +
+ *                    description from the current title / description)
+ *
+ * Both factories are injected from pages.js so this file stays
+ * free of HTTP / LLM logic — it only declares which buttons exist.
+ *
  * User-facing strings (labels, placeholders, hints) are in Russian.
  * Code comments, docstrings and identifiers are in English.
  */
-export function buildFields({ templates, creatives, makeLogoGeneratorButton }) {
+export function buildFields({
+    templates,
+    creatives,
+    makeLogoGeneratorButton,
+    makeNameGeneratorButton,
+}) {
     return [
         {
             key: 'title',
@@ -69,6 +88,7 @@ export function buildFields({ templates, creatives, makeLogoGeneratorButton }) {
             maxLength: 500,
             rows: 3,
             placeholder: 'Описание (необязательно)',
+            extraButtons: [ makeNameGeneratorButton() ],
         },
         {
             key: 'url',
