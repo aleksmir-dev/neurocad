@@ -64,12 +64,18 @@ class UpdateState:
     # ---- per-layer status ----
     layer_status: Dict[str, str] = field(default_factory=dict)
 
+    # ---- per-section status (effects / content / svg) ----
+    section_status: Dict[str, str] = field(default_factory=dict)
+
     # ---- stage flags ----
     brief_ready: bool = False
     detect_done: bool = False
 
     # ---- dialog history (same convention as other agents) ----
     history: List[dict] = field(default_factory=list)
+
+    # ---- misc carried from the brief ----
+    color_hint: Optional[str] = None
 
     # ------------------------------------------------------------------ #
     # helpers
@@ -153,9 +159,11 @@ class UpdateState:
             "layers": list(self.layers),
             "sections": list(self.sections),
             "layer_status": dict(self.layer_status),
+            "section_status": dict(self.section_status),
             "brief_ready": self.brief_ready,
             "detect_done": self.detect_done,
             "history": list(self.history),
+            "color_hint": self.color_hint,
         }
 
     @classmethod
@@ -171,7 +179,112 @@ class UpdateState:
             layers=list(data.get("layers") or []),
             sections=list(data.get("sections") or []),
             layer_status=dict(data.get("layer_status") or {}),
+            section_status=dict(data.get("section_status") or {}),
             brief_ready=bool(data.get("brief_ready", False)),
             detect_done=bool(data.get("detect_done", False)),
             history=list(data.get("history") or []),
+            color_hint=data.get("color_hint"),
         )
+
+    # ------------------------------------------------------------------ #
+    # PageState-compatible surface (used by disp/pages.py)
+    # ------------------------------------------------------------------ #
+    #: ``_run_stateful_agent`` passes stage="base" where this agent
+    #: calls it "detect"; the alias keeps both conventions working.
+    @property
+    def base_ready(self) -> bool:
+        """Alias of detect_done (the dispatcher's name for it)."""
+        return self.detect_done
+
+    @base_ready.setter
+    def base_ready(self, value: bool) -> None:
+        self.detect_done = bool(value)
+
+    @property
+    def html(self) -> str:
+        """The accumulated page HTML (dispatcher's name for new_html)."""
+        return self.new_html or self.current_html
+
+    @html.setter
+    def html(self, value: str) -> None:
+        self.new_html = value or ""
+
+    @property
+    def css_by_section(self) -> Dict[str, str]:
+        """Per-key view of the page CSS.
+
+        The update agent works with ONE global CSS document, while
+        ``_run_stateful_agent`` reads CSS per section name. The whole
+        document is exposed under every chosen section key (the
+        dispatcher's ``final_css`` join de-duplicates by falling back
+        to ``new_css`` when the join is empty or by taking the first
+        non-empty chunk).
+
+        Callers that need the real CSS use ``new_css``.
+        """
+        css = self.new_css or ""
+        if not css.strip():
+            return {}
+        # Only the first key carries the document: the same CSS is
+        # global, and repeating it per section would duplicate it in
+        # the dispatcher's join.
+        keys = list(self.sections or [""])
+        return {keys[0]: css} if keys else {}
+
+    @css_by_section.setter
+    def css_by_section(self, value: Dict[str, str]) -> None:
+        self.new_css = "\n\n".join(
+            chunk for chunk in (value or {}).values() if chunk and chunk.strip()
+        )
+
+    def next_pending_section(self) -> Optional[str]:
+        """Return the first unfinished step key ("<layer>:<section>")."""
+        for step in self._step_queue():
+            layer, sep, _section = step.partition(":")
+            if self.layer_status.get(layer, "pending") == "done":
+                continue
+            if sep and self.section_status.get(step) == "done":
+                continue
+            return step
+        return None
+
+    def mark_section_done(self, name: str) -> None:
+        """Mark a step key ("effects:hero") as done.
+
+        Progress is tracked per (layer, section) pair, because the same
+        section is processed by several layers (effects → content → svg).
+        A bare section name marks every layer step of that section.
+        A bare layer name is ignored — layers are advanced by the
+        service via ``mark_layer_done``.
+        """
+        if not name:
+            return
+        layer, sep, section = name.partition(":")
+        if sep and layer and section:
+            self.section_status[name] = "done"
+            return
+        if name in VALID_LAYERS:
+            return
+        for item in self._step_queue():
+            if item.endswith(f":{name}"):
+                self.section_status[item] = "done"
+        self.section_status.setdefault(name, "done")
+
+    def all_sections_done(self) -> bool:
+        """True when every step of the queue is finished."""
+        if not self._step_queue():
+            return False
+        return self.next_pending_section() is None
+
+    def _step_queue(self) -> List[str]:
+        """Flat step queue: "styles" or "<layer>:<section>"."""
+        steps: List[str] = []
+        for layer in self.layers:
+            if layer not in VALID_LAYERS:
+                continue
+            if layer == "styles":
+                steps.append("styles")
+                continue
+            for section in self.sections:
+                steps.append(f"{layer}:{section}")
+        return steps

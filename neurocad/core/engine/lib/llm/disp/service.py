@@ -74,6 +74,16 @@ class CoreEngineLibLlmDispService(
         # 0. Continuation of an active run — skip router.
         if run_id is not None:
             agent = await cls._get_run_agent(run_id, log=log)
+            if agent is None:
+                # The run vanished (deleted / DB reset / server
+                # restart). Fall through to a fresh request instead of
+                # continuing a non-existent run.
+                await log.log_warning(
+                    target="llm.disp",
+                    message=f"run_id={run_id} not found, starting fresh",
+                )
+                run_id = None
+
             if agent == "_04_personal":
                 return await cls._run_personal(
                     provider=provider,

@@ -89,6 +89,10 @@ DEFAULT_N_EFFECTS = 4
 MIN_N_EFFECTS = 1
 MAX_N_EFFECTS = 8
 
+#: Short aliases used by effects.py.
+MIN_EFFECTS = MIN_N_EFFECTS
+MAX_EFFECTS = MAX_N_EFFECTS
+
 # ── Retry ────────────────────────────────────────────────────────────
 
 #: How many times to re-ask the model when its JSON is invalid.

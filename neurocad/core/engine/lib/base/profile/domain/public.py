@@ -64,6 +64,10 @@ textarea with when the field is empty.
 Namespace: CoreEngineLibBaseProfileDomain*
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from datetime import date
 from pathlib import Path
 from typing import Optional
@@ -134,7 +138,7 @@ def read_default(which: str) -> str:
     try:
         raw = path.read_text(encoding="utf-8")
     except Exception as e:
-        print(f"[public] failed to read default {path}: {e}")
+        logger.error(f"[public] failed to read default {path}: {e}")
         raw = _INLINE_FALLBACK[key]
 
     try:
@@ -326,7 +330,7 @@ async def _legal_text_for_host(host: Optional[str], which: str) -> Optional[str]
                 return read_default(which)
             return raw
     except Exception as e:
-        print(
+        logger.error(
             f"[public] legal lookup failed for host={normalized!r} "
             f"which={which!r}: {e}"
         )

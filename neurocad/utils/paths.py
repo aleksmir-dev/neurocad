@@ -2,6 +2,10 @@
 
 """Package paths and user working directory helpers."""
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import json
 import shutil
 import site
@@ -141,12 +145,12 @@ def ensure_pth_file():
             # Write the path to the .pth file
             try:
                 pth_path.write_text(project_root + "\n", encoding="utf-8")
-                print(f"[neurocad] created .pth file: {pth_path} -> {project_root}")
+                logger.info(f"[neurocad] created .pth file: {pth_path} -> {project_root}")
             except PermissionError:
                 # Ignore permission errors (should not happen in user venv)
                 pass
     except Exception as e:
-        print(f"[neurocad] failed to create .pth file: {e}")
+        logger.error(f"[neurocad] failed to create .pth file: {e}")
 
 
 def ensure_workdirs():
@@ -222,11 +226,11 @@ def ensure_workdirs():
             env_example = package_dir() / ".env.example"
             if env_example.is_file():
                 shutil.copy(env_example, env)
-                print(f"[neurocad] .env created from template: {env}")
+                logger.info(f"[neurocad] .env created from template: {env}")
             else:
-                print("[neurocad] .env.example not found in package — .env not created")
+                logger.warning("[neurocad] .env.example not found in package — .env not created")
         except Exception as e:
-            print(f"[neurocad] failed to create .env: {e}")
+            logger.error(f"[neurocad] failed to create .env: {e}")
 
     # ===== 7. .gitignore — create or sync =====
     ensure_gitignore()
@@ -301,9 +305,9 @@ def _copy_demo_if_needed():
     try:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(src, dst)
-        print(f"[neurocad] demo copied to: {dst}")
+        logger.info(f"[neurocad] demo copied to: {dst}")
     except Exception as e:
-        print(f"[neurocad] failed to copy demo: {e}")
+        logger.error(f"[neurocad] failed to copy demo: {e}")
 
 
 # ============================================
@@ -335,7 +339,7 @@ def ensure_gitignore():
     src = package_dir() / ".gitignore"
 
     if not src.exists():
-        print("[neurocad] .gitignore template not found in package")
+        logger.warning("[neurocad] .gitignore template not found in package")
         return
 
     src_content = src.read_text(encoding="utf-8")
@@ -343,14 +347,14 @@ def ensure_gitignore():
     # ===== Case 1: no .gitignore — copy =====
     if not dst.exists():
         shutil.copy(src, dst)
-        print(f"[neurocad] .gitignore created from template: {dst}")
+        logger.info(f"[neurocad] .gitignore created from template: {dst}")
         return
 
     dst_content = dst.read_text(encoding="utf-8")
 
     # ===== Case 2: identical — skip =====
     if dst_content.strip() == src_content.strip():
-        print("[neurocad] .gitignore already up to date — skipping")
+        logger.info("[neurocad] .gitignore already up to date — skipping")
         return
 
     src_has_markers = _GITIGNORE_BEGIN in src_content and _GITIGNORE_END in src_content
@@ -359,7 +363,7 @@ def ensure_gitignore():
     # ===== Case 3: dst has no markers — full overwrite =====
     if not dst_has_markers:
         shutil.copy(src, dst)
-        print(f"[neurocad] .gitignore overwritten (no markers found): {dst}")
+        logger.info(f"[neurocad] .gitignore overwritten (no markers found): {dst}")
         return
 
     # ===== Case 4: both have markers — replace block only =====
@@ -368,16 +372,16 @@ def ensure_gitignore():
         dst_block = _extract_gitignore_block(dst_content)
 
         if src_block == dst_block:
-            print("[neurocad] .gitignore NEUROCAD block up to date — skipping")
+            logger.info("[neurocad] .gitignore NEUROCAD block up to date — skipping")
             return
 
         new_content = dst_content.replace(dst_block, src_block)
         dst.write_text(new_content, encoding="utf-8")
-        print(f"[neurocad] .gitignore NEUROCAD block updated: {dst}")
+        logger.info(f"[neurocad] .gitignore NEUROCAD block updated: {dst}")
         return
 
     # Fallback: src has no markers (некорректный пакет)
-    print("[neurocad] .gitignore template has no markers — skipping")
+    logger.info("[neurocad] .gitignore template has no markers — skipping")
 
 
 def _extract_gitignore_block(content: str) -> str:
@@ -566,9 +570,9 @@ def install_service_files(
             unit_dst.write_text(content, encoding="utf-8")
             unit_dst.chmod(0o644)
             subprocess.run(["systemctl", "daemon-reload"], check=True)
-            print(f"[neurocad] installed: {unit_dst}")
+            logger.info(f"[neurocad] installed: {unit_dst}")
         else:
-            print(f"[neurocad] skip (exists): {unit_dst}")
+            logger.info(f"[neurocad] skip (exists): {unit_dst}")
 
     # ---- 2. nginx config ----
     if install_nginx:
@@ -588,9 +592,9 @@ def install_service_files(
             # Verify and reload nginx.
             subprocess.run(["nginx", "-t"], check=True)
             subprocess.run(["systemctl", "reload", "nginx"], check=True)
-            print(f"[neurocad] installed: {nginx_dst}")
+            logger.info(f"[neurocad] installed: {nginx_dst}")
         else:
-            print(f"[neurocad] skip (exists): {nginx_dst}")
+            logger.info(f"[neurocad] skip (exists): {nginx_dst}")
 
     # ---- 3. /etc/neurocad/<name>.env — empty, for secrets ----
     env_dir = Path("/etc/neurocad")
@@ -607,16 +611,13 @@ def install_service_files(
             encoding="utf-8",
         )
         env_dst.chmod(0o600)
-        print(f"[neurocad] created: {env_dst}")
+        logger.info(f"[neurocad] created: {env_dst}")
 
     # ---- 4. Done — print next steps ----
-    print()
-    print("[neurocad] done.")
-    print()
-    print("[neurocad] next steps:")
-    print(f"    1. Add secrets to /etc/neurocad/{name}.env (chmod 600)")
-    print(f"    2. systemctl enable --now {name}.service")
-    print(f"    3. systemctl status {name}.service")
+    logger.info("[neurocad] done.")
+    logger.info("[neurocad] next steps:")
+    logger.info(f"    1. Add secrets to /etc/neurocad/{name}.env (chmod 600)")
+    logger.info(f"    2. systemctl enable --now {name}.service")
+    logger.info(f"    3. systemctl status {name}.service")
     if install_nginx:
-        print(f"    4. certbot --nginx -d {name}    # HTTPS (Let's Encrypt)")
-    print()
+        logger.info(f"    4. certbot --nginx -d {name}    # HTTPS (Let's Encrypt)")

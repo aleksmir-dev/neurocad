@@ -25,6 +25,10 @@ write failure here.
 Namespace: CoreEngineLibWordCss*
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from typing import Optional
 
 from ..pages.public.service import PAGES_CSS_DIR, PAGES_CSS_URL
@@ -52,6 +56,6 @@ def write_page_css_file(page_id: int, css: Optional[str]) -> None:
             url_prefix=PAGES_CSS_URL,
         )
         if url:
-            print(f"[Word] page CSS file written: {url}", flush=True)
+            logger.info(f"[Word] page CSS file written: {url}", flush=True)
     except Exception as e:
-        print(f"[Word] failed to write page CSS file for page {page_id}: {e}", flush=True)
+        logger.error(f"[Word] failed to write page CSS file for page {page_id}: {e}", flush=True)

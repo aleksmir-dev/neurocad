@@ -386,6 +386,7 @@ class CoreEngineLibWordLlmService:
                     "completion_tokens": m.completion_tokens,
                     "is_quest": m.is_quest,
                     "hypothesis": m.hypothesis,
+                    "run_id": m.run_id,
                     "created_at": m.created_at.isoformat() if m.created_at else None,
                 }
                 for m in rows
@@ -426,6 +427,7 @@ class CoreEngineLibWordLlmService:
         completion_tokens: Optional[int] = None,
         is_quest: bool = False,
         hypothesis: Optional[str] = None,
+        run_id: Optional[int] = None,
     ) -> Optional[Dict[str, Any]]:
         """
         Save one chat message.
@@ -455,6 +457,7 @@ class CoreEngineLibWordLlmService:
                 completion_tokens=completion_tokens,
                 is_quest=1 if is_quest else 0,
                 hypothesis=hypothesis,
+                run_id=run_id,
                 created_at=datetime.now(),
             )
             session.add(msg)

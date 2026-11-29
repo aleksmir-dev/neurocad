@@ -72,7 +72,9 @@ class FxMixin:
         from neurocad.core.engine.lib.llm.disp.service import (
             CoreEngineLibLlmDispService,
         )
-        from ...service import CoreEngineLibWordLlmService
+        from neurocad.core.engine.lib.word.llm.service import (
+            CoreEngineLibWordLlmService,
+        )
 
         # ---- BALANCE GUARD ----
         bal = await self._check_balance(websocket, run_id)
@@ -213,7 +215,9 @@ class FxMixin:
         from neurocad.core.engine.lib.llm.disp.service import (
             CoreEngineLibLlmDispService,
         )
-        from ...service import CoreEngineLibWordLlmService
+        from neurocad.core.engine.lib.word.llm.service import (
+            CoreEngineLibWordLlmService,
+        )
 
         # ---- BALANCE GUARD ----
         bal = await self._check_balance(websocket, run_id)
@@ -352,7 +356,9 @@ class FxMixin:
         from neurocad.core.engine.lib.llm.disp.service import (
             CoreEngineLibLlmDispService,
         )
-        from ...service import CoreEngineLibWordLlmService
+        from neurocad.core.engine.lib.word.llm.service import (
+            CoreEngineLibWordLlmService,
+        )
 
         # ---- BALANCE GUARD ----
         bal = await self._check_balance(websocket, run_id)

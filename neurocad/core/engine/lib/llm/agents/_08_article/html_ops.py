@@ -105,7 +105,9 @@ def extract_section(
         candidates.append(tag)
     else:
         candidates.append(_guess_tag(section))
-        for fallback in ("section", "footer"):
+        # Agents emit <main>, <aside>, <header> etc. for some sections
+        # ("content" → <main data-slot="content">, "sidebar" → <aside>).
+        for fallback in ("section", "footer", "main", "aside", "header", "nav"):
             if fallback not in candidates:
                 candidates.append(fallback)
 

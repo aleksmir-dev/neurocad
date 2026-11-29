@@ -1,5 +1,9 @@
 # app/utils/mysql.py
 
+
+import logging
+
+logger = logging.getLogger(__name__)
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy import text
 from ..config import settings
@@ -20,7 +24,7 @@ async def init_mysql(log=None):
         if log:
             await log.log_info(target="mysql", message=msg)
         else:
-            print(f"ℹ️ {msg}")
+            logger.info(f"ℹ️ {msg}")
         return False
     '''
     
@@ -47,7 +51,7 @@ async def init_mysql(log=None):
         if log:
             await log.log_info(target="mysql", message="Подключение к MySQL успешно")
         else:
-            print("✅ MySQL connected")
+            logger.info("✅ MySQL connected")
         return True
         
     except Exception as e:
@@ -55,7 +59,7 @@ async def init_mysql(log=None):
         if log:
             await log.log_error(target="mysql", message=error_msg)
         else:
-            print(f"❌ {error_msg}")
+            logger.error(f"❌ {error_msg}")
         raise
 
 
@@ -75,11 +79,11 @@ async def close_mysql():
     if engine is not None:
         try:
             await engine.dispose()
-            print("✅ MySQL disconnected")
+            logger.info("✅ MySQL disconnected")
         except Exception as e:
-            print(f"❌ Error closing MySQL: {e}")
+            logger.error(f"❌ Error closing MySQL: {e}")
         finally:
             engine = None
             AsyncSessionLocal = None
     else:
-        print("ℹ️ MySQL не был инициализирован, закрывать нечего")
+        logger.info("ℹ️ MySQL не был инициализирован, закрывать нечего")

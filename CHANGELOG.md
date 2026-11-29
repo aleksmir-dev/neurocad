@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.39] - 2026-11-29
+- Added the page-update agent (`_09_update`): brief → detect → styles → effects ×N → content ×N → svg ×N → done, with a new service, route, three missing prompts and a dispatcher-compatible state.
+- All 15 LLM agents are now routed: enabled the 10 HTTP routers that were commented out with TODOs.
+- Fixed the WebSocket chat layer, which did not work at all: added the missing `_log`, `_safe_send`, `_finish_error` / `_finish_cancelled` helpers, replaced the non-existent `CoreAuthService.decode_token` with `jwt.decode`, set `websocket.state.user_id` for the balance guard, and corrected `from ...service` imports in all seven chat mixins and `fx.py`.
+- Dialog history now reaches every agent: `request.history` is seeded into `state.history`, added the missing `history` field to four schemas, and passed `history` into every `AgentRequest` (stateful and personal runners).
+- Stale `run_id` no longer fails a request: a vanished or foreign run falls back to a fresh one instead of raising "Run не найден".
+- The edit stage (`_02_edit`) now sees the preceding turns, so a terse reply like «да» still carries the original intent; an empty patch is retried once with an explicit hint instead of failing.
+- Channel/model history in `page_chat`: added the `run_id` column (Alembic migration `1627a4bdd39f`) plus `save_chat_message` / `load_chat_history` support, and removed the technical `edit:<selector>` rows from the chat.
+- Page CSS is now saved and returned by the pages API (`css` field in the update schema and serializer); generated rules are auto-prefixed with `.core-engine-lib-word-blocks` so they outrank the base `content.css` (fixes invisible white-on-white text).
+- `_54_policy` / `_55_rules` are now used by `/domain/legal/generate` instead of the legacy agent; `_56_contacts` generation enabled in the backend and the legal modal.
+- Logo generation on the article card now calls the correct `/_50_logo/generate` endpoint.
+- Article card form: two separate buttons — «Генерировать наименование» and «Генерировать описание» — instead of one combined button.
+- Raised output limits everywhere from 1024–12000 to 200000 tokens; oversized base responses are retried with a compactness hint instead of failing on truncated JSON.
+- Agent section lookup now accepts `<main>`, `<aside>`, `<header>` and `<nav>` roots, so sections like `content` and `sidebar` are no longer skipped.
+- `neurocad run --reload` now also watches the installed package, so framework edits trigger a reload.
+- Chat panel shows real progress («Шаг N/M: секция …») instead of `Шаг undefined`.
+
 ## [1.0.38] - 2026-10-22
 - Fixed logo generation from the article card form (correct endpoint `/_01_logo/generate`) and HTML import on regular pages (iframe re-attach now only for template children).
 
@@ -152,6 +169,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.18] - 2026-09-22
 - Initial public release.
 
+[1.0.39]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.38...v1.0.39
 [1.0.38]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.37...v1.0.38
 [1.0.37]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.36...v1.0.37
 [1.0.36]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.35...v1.0.36

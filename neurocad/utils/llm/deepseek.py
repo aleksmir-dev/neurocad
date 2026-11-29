@@ -89,7 +89,7 @@ class DeepSeekProvider(LLMProvider):
         self.api_key = config.get("api_key") or ""
         self.base_url = (config.get("base_url") or "https://api.deepseek.com").rstrip("/")
         self.model = config.get("model") or "deepseek-flash"
-        self.max_output_tokens = config.get("max_output_tokens") or 12000
+        self.max_output_tokens = config.get("max_output_tokens") or 200000
         self.timeout = config.get("timeout") or 150
         self.thinking = bool(config.get("thinking", False))
 

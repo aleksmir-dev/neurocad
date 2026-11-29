@@ -53,7 +53,9 @@ class ArticleMixin:
         from neurocad.core.engine.lib.llm.disp.service import (
             CoreEngineLibLlmDispService,
         )
-        from ...service import CoreEngineLibWordLlmService
+        from neurocad.core.engine.lib.word.llm.service import (
+            CoreEngineLibWordLlmService,
+        )
 
         MAX_STEPS = 40
         step_count = 0
@@ -66,11 +68,20 @@ class ArticleMixin:
             step_count += 1
 
             if result is None:
+                # Only continue OUR run: a stale run_id from another
+                # agent would make the dispatcher resume that agent,
+                # then this agent's _load_agent_run raises "Run не найден".
+                cont_run_id = current_run_id
+                if cont_run_id is not None:
+                    owner = await self._get_run_agent(cont_run_id)
+                    if owner != "_08_article":
+                        cont_run_id = None
+
                 result = await CoreEngineLibLlmDispService.handle_request(
                     provider=provider,
                     user_message=prompt_for_step,
                     user_id=user_id,
-                    run_id=current_run_id,
+                    run_id=cont_run_id,
                     history=history,
                     selection=None,
                     current_html=current_html,

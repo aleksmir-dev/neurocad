@@ -28,6 +28,15 @@ def cmd_run(args):
     port = args.port or settings.APP_PORT
     reload = args.reload
 
+    # Watch both the project dir (main.py, .env, app/) and the
+    # installed neurocad package — otherwise edits to the framework
+    # (agents, routes, websocket) never trigger a reload.
+    reload_dirs = None
+    if reload:
+        import neurocad as _pkg
+
+        reload_dirs = [cwd, os.path.dirname(os.path.abspath(_pkg.__file__))]
+
     print(f"neurocad run — http://{host}:{port}")
     uvicorn.run(
         "main:app",
@@ -35,7 +44,7 @@ def cmd_run(args):
         port=port,
         reload=reload,
         app_dir=cwd,
-        reload_dirs=[cwd] if reload else None,
+        reload_dirs=reload_dirs,
     )
 
 

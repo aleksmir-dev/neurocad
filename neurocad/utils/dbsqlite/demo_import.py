@@ -35,6 +35,10 @@ Demo SQL dumps live in the working directory, next to the DB:
       access.sql
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import json
 from pathlib import Path
 
@@ -43,16 +47,16 @@ def _log(log, level: str, message: str) -> None:
     """Write through app.state.log if available, else print."""
     if log is None:
         # Нет логгера — печатаем, чтобы отладка была видна.
-        print(f"[demo_import] {level.upper()}: {message}", flush=True)
+        logger.info(f"[demo_import] {level.upper()}: {message}", flush=True)
         return
     fn = getattr(log, f"log_{level}_sync", None)
     if fn is None:
-        print(f"[demo_import] {level.upper()}: {message}", flush=True)
+        logger.info(f"[demo_import] {level.upper()}: {message}", flush=True)
         return
     try:
         fn(target="demo", message=message)
     except Exception:
-        print(f"[demo_import] {level.upper()}: {message}", flush=True)
+        logger.info(f"[demo_import] {level.upper()}: {message}", flush=True)
 
 
 def _demo_dir() -> Path:

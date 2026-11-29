@@ -60,6 +60,10 @@ through to its own default. This keeps the public routes from
 Namespace: neurocad.utils.hosts
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from typing import Optional
 
 from sqlalchemy import select
@@ -216,7 +220,7 @@ async def login_from_custom_domain(
                 return None
             return user.login
     except Exception as e:
-        print(f"[hosts] custom-domain lookup failed for {normalized!r}: {e}")
+        logger.error(f"[hosts] custom-domain lookup failed for {normalized!r}: {e}")
         return None
 
     return None
@@ -278,7 +282,7 @@ async def _user_id_by_login(login: str) -> Optional[int]:
             result = await session.execute(stmt)
             return result.scalar_one_or_none()
     except Exception as e:
-        print(f"[hosts] user lookup by login failed for {login!r}: {e}")
+        logger.error(f"[hosts] user lookup by login failed for {login!r}: {e}")
         return None
 
     return None

@@ -10,7 +10,7 @@
 
 set -e  # stop on any error
 
-VERSION="1.0.38"
+VERSION="1.0.39"
 TAG="v${VERSION}"
 
 # Папки, которые не должны лежать в корне проекта.
@@ -88,7 +88,7 @@ echo "=== 0c. Sanity check: source DB ==="
 SRC_DB="test/base/neurocad.db"
 if [ ! -f "${SRC_DB}" ]; then
     echo "WARNING: source DB not found: ${SRC_DB}"
-    echo "         demo export will create an empty base/demo/"
+    echo "         существующий base/demo/ будет сохранён как есть"
 fi
 
 echo ""
@@ -100,15 +100,27 @@ if [ -f "${SRC_DB}" ]; then
         --db "${SRC_DB}" \
         --out "${DEMO_OUT}"
 else
-    echo "Source DB not found — creating empty demo folder"
-    mkdir -p "${DEMO_OUT}"
-    cat > "${DEMO_OUT}/manifest.json" << 'EOF'
+    # Исходной БД нет. НЕЛЬЗЯ затирать манифест: если в base/demo
+    # уже лежат SQL-дампы (собранные раньше), пустой "tables": []
+    # отключил бы их импорт — новый пользователь получил бы пустую
+    # базу. Поэтому:
+    #   - demo с данными уже есть  → ничего не трогаем;
+    #   - demo нет/пустой          → создаём минимальный манифест.
+    if [ -s "${DEMO_OUT}/manifest.json" ] && [ -s "${DEMO_OUT}/pages.sql" ]; then
+        echo "Source DB not found — сохраняю существующий ${DEMO_OUT}/"
+        echo "  manifest.json: $(tr -d '\n' < "${DEMO_OUT}/manifest.json" | cut -c1-100)"
+        echo "  pages.sql:     $(stat -c '%s' "${DEMO_OUT}/pages.sql") байт"
+    else
+        echo "Source DB not found — создаю пустой demo folder"
+        mkdir -p "${DEMO_OUT}"
+        cat > "${DEMO_OUT}/manifest.json" << 'EOF'
 {
   "version": 1,
   "applied": false,
   "tables": []
 }
 EOF
+    fi
 fi
 
 echo ""
@@ -124,19 +136,19 @@ if [ -n "${WHEEL}" ]; then
     echo "Wheel: ${WHEEL}"
     echo ""
     echo "Looking for .env.example ..."
-    python -m zipfile -l "${WHEEL}" | grep -m 1 "env\.example" || \
+    python -m zipfile -l "${WHEEL}" | grep "env\.example" | head -n 1 || \
         echo "  (MISSING .env.example — check force-include)"
     echo ""
     echo "Looking for neurocad/base/demo/ ..."
-    python -m zipfile -l "${WHEEL}" | grep -m 10 "neurocad/base/demo/" || \
+    python -m zipfile -l "${WHEEL}" | grep "neurocad/base/demo/" | head -n 10 || \
         echo "  (MISSING neurocad/base/demo/ — check force-include)"
     echo ""
     echo "Looking for editor/images/files/*.svg ..."
-    python -m zipfile -l "${WHEEL}" | grep -m 5 "editor/images/files/.*\.svg" || \
+    python -m zipfile -l "${WHEEL}" | grep "editor/images/files/.*\.svg" | head -n 5 || \
         echo "  (no SVG found — check exclude/force-include)"
     echo ""
     echo "Looking for the demo_import module ..."
-    python -m zipfile -l "${WHEEL}" | grep -m 1 "dbsqlite/demo_import" || \
+    python -m zipfile -l "${WHEEL}" | grep "dbsqlite/demo_import" | head -n 1 || \
         echo "  (MISSING dbsqlite/demo_import — check package tree)"
 fi
 

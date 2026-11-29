@@ -107,7 +107,7 @@ class CoreEngineLibLlmAgentsNameService:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
                 raw = await provider.generate_completion(
-                    messages, max_tokens=1024,
+                    messages, max_tokens=200000,
                 )
             except Exception as e:
                 last_error = f"LLM error: {e}"

@@ -419,15 +419,10 @@ async def generate_legal(
     # Reject before the balance guard so no tokens are ever spent
     # on a request the frontend should not have sent in the first
     # place.
-    if body.which == "contacts":
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Контакты нельзя сгенерировать — их нужно заполнить "
-                "вручную. Укажите телефон, email, адрес и другие "
-                "способы связи."
-            ),
-        )
+    # `contacts` IS generated now: _56_contacts does not invent phone
+    # numbers or addresses — it builds the structure of the contacts
+    # page (headings, sections, placeholders) around the home-page
+    # context, so the user only fills in the real details.
 
     # ---- 1. Balance guard ----
     from neurocad.core.engine.lib.balance.checked import BalanceChecked
@@ -479,20 +474,35 @@ async def generate_legal(
         )
 
     # ---- 4. Run the agent ----
-    from neurocad.core.engine.lib.word.llm.agent.generate_legal import (
-        CoreEngineLibWordLlmAgentGenerateLegal,
+    # Uses the shared lib/llm agents (_54_policy / _55_rules) so the
+    # catalog, the chat and the legal modal all go through the same
+    # prompt pipeline. `contacts` is handled by _56_contacts on its
+    # own endpoint (the modal keeps its template for it).
+    site_host = request.headers.get("host", "")
+    agent_kwargs = dict(
+        provider=provider,
+        owner_name=ctx["owner_name"],
+        home_title=ctx["title"],
+        home_desc=ctx["description"],
+        home_text=ctx["text"],
+        site_host=site_host,
     )
-
-    agent = CoreEngineLibWordLlmAgentGenerateLegal()
     try:
-        result = await agent.run(
-            provider=provider,
-            which=body.which,
-            owner_name=ctx["owner_name"],
-            home_title=ctx["title"],
-            home_desc=ctx["description"],
-            home_text=ctx["text"],
-        )
+        if body.which == "policy":
+            from neurocad.core.engine.lib.llm.agents._54_policy.service import (
+                CoreEngineLibLlmAgentsPolicyService,
+            )
+            result = await CoreEngineLibLlmAgentsPolicyService.generate(**agent_kwargs)
+        elif body.which == "contacts":
+            from neurocad.core.engine.lib.llm.agents._56_contacts.service import (
+                CoreEngineLibLlmAgentsContactsService,
+            )
+            result = await CoreEngineLibLlmAgentsContactsService.generate(**agent_kwargs)
+        else:
+            from neurocad.core.engine.lib.llm.agents._55_rules.service import (
+                CoreEngineLibLlmAgentsRulesService,
+            )
+            result = await CoreEngineLibLlmAgentsRulesService.generate(**agent_kwargs)
     except Exception as e:
         raise HTTPException(
             status_code=500,

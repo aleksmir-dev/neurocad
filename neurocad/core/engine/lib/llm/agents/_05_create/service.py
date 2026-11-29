@@ -17,6 +17,7 @@ and run_id are missing, the service starts from a fresh PageState.
 
 import json
 import logging
+import re
 import os
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -110,7 +111,7 @@ class CoreEngineLibLlmAgentsCreateService:
 
     @classmethod
     async def _chat(cls, provider: Any, messages: List[Dict[str, Any]]) -> str:
-        raw = await provider.generate_completion(messages, max_tokens=8192)
+        raw = await provider.generate_completion(messages, max_tokens=200000)
         cls._check_finish_reason(raw)
 
         if isinstance(raw, str):
@@ -142,22 +143,139 @@ class CoreEngineLibLlmAgentsCreateService:
                     raise ValueError(
                         f"LLM не вернула валидный JSON за {retries} попыток: {e}"
                     )
+                # Обрезка ответа (finish_reason=length) выглядит как
+                # незакрытая строка/скобка. Просить «верни валидный
+                # JSON» бесполезно — модель снова не влезет. Поэтому
+                # для обрезанных ответов просим СОКРАТИТЬ содержимое.
+                looks_truncated = (
+                    "Unterminated" in str(e)
+                    or "No JSON object" in str(e)
+                    or len(last_content) > 15000
+                )
+                if looks_truncated:
+                    hint = (
+                        "Твой предыдущий ответ был ОБРЕЗАН (не поместился "
+                        "в лимит вывода). Верни тот же JSON, но компактнее: "
+                        "HTML каждой секции — до 3000 символов, CSS — до "
+                        "1000, без пустых строк и комментариев, меньше "
+                        "секций (не более 5). Проверь, что JSON закрыт."
+                    )
+                else:
+                    hint = (
+                        "Твой предыдущий ответ не является валидным JSON. "
+                        "Верни ТОЛЬКО валидный JSON-объект, начни с { и "
+                        "закончи }. Без markdown, без текста вне JSON."
+                    )
                 messages = [
                     *messages,
                     {"role": "assistant", "content": last_content},
-                    {
-                        "role": "user",
-                        "content": (
-                            "Твой предыдущий ответ не является валидным JSON. "
-                            "Верни ТОЛЬКО валидный JSON-объект, начни с { и "
-                            "закончи }. Без markdown, без текста вне JSON."
-                        ),
-                    },
+                    {"role": "user", "content": hint},
                 ]
                 last_content = await cls._chat(provider, messages)
                 cls._dump_debug(f"{stage}_retry{attempt}", last_content)
 
         raise ValueError("Unreachable")  # pragma: no cover
+
+    # ------------------------------------------------------------------ #
+    # css scoping
+    # ------------------------------------------------------------------ #
+    BLOCKS_SCOPE = ".core-engine-lib-word-blocks"
+
+    @classmethod
+    def _scope_css(cls, css: str, section: str) -> str:
+        """Prefix every top-level selector with the editor scope class.
+
+        content.css ships rules like
+        ``.core-engine-lib-word-blocks .cta { background: ... }``
+        (specificity 0,2,0). Model output with a plain ``.cta`` selector
+        (0,1,0) therefore LOSES: the generated gradient/colors are
+        ignored and the block keeps the default light background while
+        the text stays white — invisible text on white.
+
+        Adding the same prefix evens the specificity out; the generated
+        rules come later in the stylesheet, so they win.
+        """
+        if not css:
+            return css
+
+        scope = cls.BLOCKS_SCOPE
+        out = []
+        i = 0
+        depth = 0
+        n = len(css)
+
+        while i < n:
+            ch = css[i]
+
+            if ch == "{":
+                # A "{" at depth 0 opens a top-level rule or at-rule:
+                # the text collected right before it is the selector.
+                head = "".join(out)
+                cut = max(head.rfind("}"), head.rfind(";"), head.rfind("{")) + 1
+                prefix, selector = head[:cut], head[cut:]
+
+                # depth 0 — top-level rule; depth 1 inside @media —
+                # also a real selector (except @keyframes steps, which
+                # are skipped by the @/percent check below).
+                if depth <= 1 and selector.strip():
+                    sel = selector.strip()
+                    if not (
+                        sel.startswith("@")
+                        or re.fullmatch(r"(\d+%|from|to)", sel)
+                    ):
+                        parts = []
+                        for one in sel.split(","):
+                            one = one.strip()
+                            if one:
+                                parts.append(
+                                    one if one.startswith(scope)
+                                    else f"{scope} {one}"
+                                )
+                        selector = ", ".join(parts) + " "
+
+                    out = [prefix, selector]
+
+                depth += 1
+                out.append("{")
+                i += 1
+                continue
+
+            if ch == "}":
+                depth = max(0, depth - 1)
+
+            out.append(ch)
+            i += 1
+
+        return "".join(out)
+
+    # ------------------------------------------------------------------ #
+    # history
+    # ------------------------------------------------------------------ #
+    @classmethod
+    def _seed_history(cls, state, request) -> None:
+        """Merge PageChat history from the request into state.history.
+
+        The chat panel sends the previous turns with every request. The
+        agent otherwise sees only the current message — so a terse reply
+        like «да» (an answer to the router's clarifying question) has no
+        context and the model cannot tell what to build. Merging keeps
+        the full dialog available to every stage.
+
+        Deduplicated by (role, content): state.history already holds the
+        turns this agent itself appended on previous steps.
+        """
+        incoming = getattr(request, "history", None) or []
+        if not incoming:
+            return
+        existing = {(m.get("role"), m.get("content")) for m in state.history}
+        for msg in incoming[-30:]:
+            role = msg.get("role")
+            content = msg.get("content")
+            if role in ("user", "assistant") and content:
+                key = (role, content)
+                if key not in existing:
+                    state.history.append({"role": role, "content": content})
+                    existing.add(key)
 
     # ------------------------------------------------------------------ #
     # state helpers
@@ -309,7 +427,7 @@ class CoreEngineLibLlmAgentsCreateService:
             chunk = (raw_css.get(name) or "").strip()
             if not chunk:
                 raise ValueError(f"base: empty css for section '{name}'")
-            css_by_section[name] = chunk
+            css_by_section[name] = cls._scope_css(chunk, name)
 
         state.css_by_section = {**state.css_by_section, **css_by_section}
         state.base_ready = True
@@ -419,6 +537,9 @@ class CoreEngineLibLlmAgentsCreateService:
     ) -> Dict[str, Any]:
         """Dispatch by request.stage. Returns a plain dict for the route."""
         state = cls._load_state(request)
+
+        # Pull the dialog into the state before any stage.
+        cls._seed_history(state, request)
 
         if request.stage == "brief":
             return await cls._stage_brief(provider, request, state)

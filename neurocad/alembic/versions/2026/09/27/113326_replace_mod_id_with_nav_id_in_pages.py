@@ -6,6 +6,10 @@ Create Date: 2026-09-27 11:33:26.520539
 
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from typing import Sequence, Union
 
 from alembic import op
@@ -92,7 +96,7 @@ def upgrade() -> None:
 
     # Step 1. Ensure the admin has a nav row we can point pages to.
     nav_id = _ensure_admin_nav(conn)
-    print(f"[migration] admin default nav_id = {nav_id}")
+    logger.info(f"[migration] admin default nav_id = {nav_id}")
 
     # Step 2. Create a new pages table with nav_id instead of mod_id.
     #

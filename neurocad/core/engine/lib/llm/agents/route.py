@@ -49,20 +49,20 @@ from ._02_edit.route import router as edit_router
 from ._03_none.route import router as none_router
 from ._04_personal.route import router as personal_page_router
 from ._05_create.route import router as create_page_router
-# from ._06_doc.route import router as doc_router                  # TODO: _06_doc
-# from ._07_base.route import router as base_router                # TODO: _07_base
-# from ._08_article.route import router as article_router          # TODO: _08_article
-# from ._09_update.route import router as update_router            # TODO: _09_update
+from ._06_doc.route import router as doc_router
+from ._07_base.route import router as base_router
+from ._08_article.route import router as article_router
+from ._09_update.route import router as update_router
 
 # ── Independent agents (50–99) ───────────────────────────────────────
 from ._50_logo.route import router as generate_logo_router
-# from ._51_effect.route import router as effect_router            # TODO: _51_effect
-# from ._52_effect_edit.route import router as effect_edit_router  # TODO: _52_effect_edit
-# from ._53_effect_rename.route import router as effect_rename_router  # TODO: _53_effect_rename
-# from ._54_policy.route import router as policy_router            # TODO: _54_policy
-# from ._55_rules.route import router as rules_router              # TODO: _55_rules
-# from ._56_contacts.route import router as contacts_router        # TODO: _56_contacts
-# from ._57_name.route import router as name_router                # TODO: _57_name
+from ._51_effect.route import router as effect_router
+from ._52_effect_edit.route import router as effect_edit_router
+from ._53_effect_rename.route import router as effect_rename_router
+from ._54_policy.route import router as policy_router
+from ._55_rules.route import router as rules_router
+from ._56_contacts.route import router as contacts_router
+from ._57_name.route import router as name_router
 
 router = APIRouter(prefix="/agents", tags=["core/engine/lib/llm/agents"])
 
@@ -72,17 +72,17 @@ router.include_router(edit_router)
 router.include_router(none_router)
 router.include_router(personal_page_router)
 router.include_router(create_page_router)
-# router.include_router(doc_router)                  # TODO: _06_doc
-# router.include_router(base_router)                 # TODO: _07_base
-# router.include_router(article_router)              # TODO: _08_article
-# router.include_router(update_router)               # TODO: _09_update
+router.include_router(doc_router)
+router.include_router(base_router)
+router.include_router(article_router)
+router.include_router(update_router)
 
 # ── Independent agents (50–99) ───────────────────────────────────────
 router.include_router(generate_logo_router)
-# router.include_router(effect_router)               # TODO: _51_effect
-# router.include_router(effect_edit_router)          # TODO: _52_effect_edit
-# router.include_router(effect_rename_router)        # TODO: _53_effect_rename
-# router.include_router(policy_router)               # TODO: _54_policy
-# router.include_router(rules_router)                # TODO: _55_rules
-# router.include_router(contacts_router)             # TODO: _56_contacts
-# router.include_router(name_router)                 # TODO: _57_name
+router.include_router(effect_router)
+router.include_router(effect_edit_router)
+router.include_router(effect_rename_router)
+router.include_router(policy_router)
+router.include_router(rules_router)
+router.include_router(contacts_router)
+router.include_router(name_router)

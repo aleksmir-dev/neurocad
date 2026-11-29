@@ -33,15 +33,25 @@ class PersonalMixin:
         from neurocad.core.engine.lib.llm.disp.service import (
             CoreEngineLibLlmDispService,
         )
-        from ...service import CoreEngineLibWordLlmService
+        from neurocad.core.engine.lib.word.llm.service import (
+            CoreEngineLibWordLlmService,
+        )
 
         result = first_result
         if result is None:
+            # Only continue OUR run (a stale run_id of another agent
+            # would make the dispatcher resume that agent).
+            cont_run_id = run_id
+            if cont_run_id is not None:
+                owner = await self._get_run_agent(cont_run_id)
+                if owner != "_04_personal":
+                    cont_run_id = None
+
             result = await CoreEngineLibLlmDispService.handle_request(
                 provider=provider,
                 user_message=user_message,
                 user_id=user_id,
-                run_id=run_id,
+                run_id=cont_run_id,
                 history=history or [],
                 selection=None,
                 current_html=current_html,

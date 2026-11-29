@@ -493,9 +493,13 @@ class CoreEngineLibBaseProfileDomainGenerateLegalRequest(BaseModel):
     the user. Saving goes through POST /domain/legal.
     """
 
-    which: Literal["policy", "rules"] = Field(
+    which: Literal["policy", "rules", "contacts"] = Field(
         ...,
-        description="Which document to generate: 'policy' or 'rules'",
+        description=(
+            "Which document to generate: 'policy', 'rules' or "
+            "'contacts'. For contacts the agent builds the page "
+            "structure and leaves the real details to the user."
+        ),
     )
 
 

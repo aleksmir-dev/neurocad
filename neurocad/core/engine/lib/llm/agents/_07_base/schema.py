@@ -40,6 +40,15 @@ class CoreEngineLibLlmAgentsBaseRequest(BaseModel):
         default="base",
         description='"brief" | "base" | "section" | "done".',
     )
+    history: Optional[List[Dict[str, Any]]] = Field(
+        default=None,
+        description=(
+            "Previous chat turns ({role, content}) from PageChat. "
+            "The whole dialog goes with every request so a terse "
+            "reply like «да» still has context."
+        ),
+    )
+
     target_section: Optional[str] = Field(
         default=None,
         description=(

@@ -1,5 +1,9 @@
 # neurocad/core/engine/lib/pages/service.py
 
+
+import logging
+
+logger = logging.getLogger(__name__)
 from sqlalchemy import select, func
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List, Set
@@ -326,7 +330,7 @@ class CoreEngineLibPagesService:
         try:
             dt_start = datetime.strptime(f"{date}{time}", "%Y%m%d%H%M%S")
         except ValueError as e:
-            print(f"[Pages] Invalid date/time: {date} {time} — {e}")
+            logger.info(f"[Pages] Invalid date/time: {date} {time} — {e}")
             return None
 
         dt_end = dt_start + timedelta(seconds=1)
@@ -388,7 +392,7 @@ class CoreEngineLibPagesService:
         # Resolve the owner of this nav — needed for the balance check.
         user_id = await CoreEngineLibPagesService._resolve_user_id(nav_id)
         if user_id is None:
-            print(f"[Pages] create_item: nav {nav_id} has no owner")
+            logger.info(f"[Pages] create_item: nav {nav_id} has no owner")
             return None
 
         card_type = getattr(data, "card_type", CARD_TYPE_PAGE) or CARD_TYPE_PAGE
@@ -398,7 +402,7 @@ class CoreEngineLibPagesService:
         if not is_folder:
             bal, err, current_pages = await BalanceChecked.page_allowed(user_id)
             if err:
-                print(f"[Pages] create_item: user {user_id} — {err} "
+                logger.info(f"[Pages] create_item: user {user_id} — {err} "
                       f"(pages={current_pages}, limit={bal.limit_pages if bal else '?'})")
                 return None
 
@@ -572,7 +576,7 @@ class CoreEngineLibPagesService:
             await session.commit()
             await session.refresh(new_item)
 
-            print(
+            logger.info(
                 f"[Pages] duplicate_item: {original.id} -> {new_item.id} "
                 f"({new_item.title!r})"
             )
@@ -655,7 +659,7 @@ class CoreEngineLibPagesService:
                     session, page_item.id, new_parent_id,
                 )
                 if is_cycle:
-                    print(
+                    logger.info(
                         f"[Pages] update_item: refusing to move folder "
                         f"{page_item.id} into its own descendant "
                         f"{new_parent_id}"
@@ -1066,6 +1070,8 @@ class CoreEngineLibPagesService:
             "logo": page.logo,
             "content": page.content,
             "content_json": page.content_json,
+            # Page CSS written by the editor (Style Manager / LLM chat).
+            "css": page.css,
             "is_active": page.is_active,
             "is_delete": page.is_delete,
             "is_template": page.is_template or 0,

@@ -31,6 +31,10 @@ from the dispatchers.
 Namespace: CoreEngineLibWordLlmWS (via Base + mixins)
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import asyncio
 import inspect
 from typing import Any, Optional
@@ -96,12 +100,12 @@ class AuthMixin:
                     websocket.state.user = user
                     websocket.state.user_id = int(user.get("id"))
                 except Exception as e:
-                    print(f"[ws-auth] failed to cache user on state: {e}", flush=True)
+                    logger.error(f"[ws-auth] failed to cache user on state: {e}", flush=True)
 
             return user
 
         except Exception as e:
-            print(f"[ws-auth] unexpected error: {e}", flush=True)
+            logger.error(f"[ws-auth] unexpected error: {e}", flush=True)
             return None
 
     # ============================================
@@ -157,8 +161,8 @@ class AuthMixin:
                     return
 
             except Exception as e:
-                print(f"[ws][log-fail] {e!r} :: {message}", flush=True)
+                logger.error(f"[ws][log-fail] {e!r} :: {message}", flush=True)
                 return
 
         # ---- fallback: stderr ----
-        print(f"[ws][{level}] {message}", flush=True)
+        logger.info(f"[ws][{level}] {message}", flush=True)

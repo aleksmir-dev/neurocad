@@ -118,6 +118,9 @@ class PersonalMixin:
                     prompt=user_message if step_count == 1 else "",
                     stage=stage,
                     state=state.to_dict(),
+                    # The whole dialog goes with every step so a terse
+                    # reply («да») still carries the original intent.
+                    history=list(history or []),
                 )
 
                 try:

@@ -1,6 +1,6 @@
 [project]
 name = "neurocad"
-version = "1.0.38"
+version = "1.0.39"
 description = "NeuroCad — core engine + CMS + visual editor for FastAPI"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -57,6 +57,9 @@ dependencies = [
     "croniter",
     "psutil",
     "openpyxl",
+    "requests",
+    "python-dotenv",
+    "PyJWT",
 ]
 
 [project.optional-dependencies]

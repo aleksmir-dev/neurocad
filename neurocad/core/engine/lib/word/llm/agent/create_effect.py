@@ -64,6 +64,10 @@ Safety:
 Namespace: CoreEngineLibWordLlmAgentCreateEffect
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import json
 import re
 from typing import Any, Dict, List, Optional
@@ -134,9 +138,8 @@ class CoreEngineLibWordLlmAgentCreateEffect(CoreEngineLibWordLlmAgentBase):
 
         # ---- normalize existing ids ----
         existing_ids = self._normalize_existing_ids(existing_effect_ids)
-        print(
+        logger.info(
             f"[create_effect] existing ids: {len(existing_ids)}",
-            flush=True,
         )
 
         system_prompt = build_create_effect_prompt(existing_ids)
@@ -155,7 +158,7 @@ class CoreEngineLibWordLlmAgentCreateEffect(CoreEngineLibWordLlmAgentBase):
                 history=history,
             )
         except Exception as e:
-            print(f"[create_effect] dump request failed: {e}", flush=True)
+            logger.error(f"[create_effect] dump request failed: {e}", flush=True)
 
         # ---- build messages ----
         messages = [{"role": "system", "content": system_prompt}]
@@ -171,7 +174,7 @@ class CoreEngineLibWordLlmAgentCreateEffect(CoreEngineLibWordLlmAgentBase):
         try:
             raw = await provider.generate_completion(messages)
         except Exception as e:
-            print(f"[create_effect] LLM error: {e}", flush=True)
+            logger.error(f"[create_effect] LLM error: {e}", flush=True)
             return {
                 "message": f"⚠️ Ошибка LLM: {e}",
                 "draft": None,
@@ -186,15 +189,14 @@ class CoreEngineLibWordLlmAgentCreateEffect(CoreEngineLibWordLlmAgentBase):
                 raw_response=raw,
             )
         except Exception as e:
-            print(f"[create_effect] dump response failed: {e}", flush=True)
+            logger.error(f"[create_effect] dump response failed: {e}", flush=True)
 
         # ---- parse JSON draft ----
         data = self._parse_draft(raw)
         if not data:
-            print(
+            logger.error(
                 f"[create_effect] failed to parse a draft from: "
                 f"{str(raw)[:200]!r}",
-                flush=True,
             )
             return {
                 "message": "⚠️ Не удалось сгенерировать черновик эффекта. Попробуйте переформулировать запрос.",
@@ -205,7 +207,7 @@ class CoreEngineLibWordLlmAgentCreateEffect(CoreEngineLibWordLlmAgentBase):
         try:
             draft = self._sanitize_draft(data, existing_ids)
         except ValueError as e:
-            print(f"[create_effect] draft rejected: {e}", flush=True)
+            logger.info(f"[create_effect] draft rejected: {e}", flush=True)
             return {
                 "message": f"⚠️ Модель вернула некорректный черновик: {e}. Попробуйте ещё раз.",
                 "draft": None,

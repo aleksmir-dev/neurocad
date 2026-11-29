@@ -279,12 +279,29 @@ export function createLLMChatHandler({
                     );
                 } else if (msg.done) {
                     ui.setProgressText('Завершаю страницу...');
+                } else if (
+                    msg.step !== undefined &&
+                    msg.total !== undefined &&
+                    msg.section_name
+                ) {
+                    ui.setProgressText(
+                        `Шаг ${msg.step}/${msg.total}: секция «${msg.section_name}»`
+                    );
+                } else if (msg.layer) {
+                    // _09_update: one step per layer (+section). It
+                    // carries `layer` / `section_name` instead of `step`.
+                    const where = msg.section_name
+                        ? `${msg.layer}: «${msg.section_name}»`
+                        : msg.layer;
+                    ui.setProgressText(`Обновляю ${where}...`);
                 } else if (msg.section_name) {
                     ui.setProgressText(
                         `Шаг ${msg.step}: секция «${msg.section_name}»`
                     );
-                } else {
+                } else if (msg.step) {
                     ui.setProgressText(`Шаг ${msg.step}...`);
+                } else if (msg.section_name) {
+                    ui.setProgressText(`Секция «${msg.section_name}»...`);
                 }
                 return;
 

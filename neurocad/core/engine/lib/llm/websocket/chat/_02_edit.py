@@ -64,7 +64,9 @@ class EditMixin:
         from neurocad.core.engine.lib.llm.disp.service import (
             CoreEngineLibLlmDispService,
         )
-        from ...service import CoreEngineLibWordLlmService
+        from neurocad.core.engine.lib.word.llm.service import (
+            CoreEngineLibWordLlmService,
+        )
 
         MAX_STEPS = 10
         step_count = 0
@@ -81,11 +83,21 @@ class EditMixin:
             step_count += 1
 
             if result is None:
+                # Only continue OUR run. A stale run_id from another
+                # agent (e.g. the previous _05_create run) would make
+                # the dispatcher resume that agent and then _02_edit's
+                # _load_agent_run would raise "Run не найден".
+                cont_run_id = current_run_id
+                if cont_run_id is not None:
+                    owner = await self._get_run_agent(cont_run_id)
+                    if owner != "_02_edit":
+                        cont_run_id = None
+
                 result = await CoreEngineLibLlmDispService.handle_request(
                     provider=provider,
                     user_message=prompt_for_step,
                     user_id=user_id,
-                    run_id=current_run_id,
+                    run_id=cont_run_id,
                     history=history,
                     selection=selection,
                     current_html=current_html,
@@ -169,15 +181,18 @@ class EditMixin:
                             },
                         )
 
-                try:
-                    await CoreEngineLibWordLlmService.save_chat_message(
-                        page_id=page_id,
-                        role="assistant",
-                        content=f"edit:{selector}",
-                        run_id=current_run_id,
-                    )
-                except Exception:
-                    pass
+                # NOTE: no service message is saved here. The active
+                # run is resolved by _find_active_run_id via the
+                # Run.agent + run_id of the final "Готово." message; an
+                # extra "edit:<selector>" row would only show up in the
+                # chat panel as a technical artefact for the user.
+
+                # The patch is the last generative step of _02_edit:
+                # brief → analysis → patch → done. Without this the
+                # loop asks the dispatcher for one more step, the
+                # dispatcher starts a NEW run (router again) and the
+                # edit repeats forever.
+                done = True
 
             if done or next_action == "done":
                 final_msg = "Готово."

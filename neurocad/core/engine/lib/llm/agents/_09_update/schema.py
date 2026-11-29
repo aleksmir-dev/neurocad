@@ -108,6 +108,28 @@ class CoreEngineLibLlmAgentsUpdateRequest(BaseModel):
         description="Page id (for logging / future use).",
     )
 
+    seed: Optional[int] = Field(
+        default=None,
+        description="Random seed for the effects hint sampling.",
+    )
+    effects_mode: Optional[str] = Field(
+        default=None,
+        description='"replace" (default) or "append" for the effects CSS block.',
+    )
+    n_effects: Optional[int] = Field(
+        default=None,
+        description="How many effect hints to sample for the effects prompt.",
+    )
+
+    target_section: Optional[str] = Field(
+        default=None,
+        description=(
+            "Step key passed by disp/pages.py::_run_stateful_agent: "
+            "either a layer step ('styles') or '<layer>:<section>' "
+            "(e.g. 'effects:hero'). Used together with stage='section'."
+        ),
+    )
+
 
 # ============================================
 # DATA

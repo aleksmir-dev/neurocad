@@ -80,6 +80,12 @@ class EndpointMixin:
         # (Previously this required is_superadmin — removed so that
         # regular users can also use the editor.)
 
+        # The balance/charging helpers read the user id from
+        # websocket.state (BalanceMixin._check_balance and friends), so it
+        # must be set before any agent runs.
+        websocket.state.user_id = user.get("id")
+        websocket.state.user = user
+
         await websocket.accept()
         await self._log(
             websocket,

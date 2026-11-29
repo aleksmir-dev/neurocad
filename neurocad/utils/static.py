@@ -1,5 +1,9 @@
 # neurocad/utils/static.py
 
+
+import logging
+
+logger = logging.getLogger(__name__)
 import mimetypes
 import shutil
 import time
@@ -150,7 +154,7 @@ def setup_static(app: FastAPI, log=None) -> None:
             message=f"Sync: copied={copied}, skipped={skipped}",
         )
     else:
-        print(f"[Static] Sync: copied={copied}, skipped={skipped}")
+        logger.info(f"[Static] Sync: copied={copied}, skipped={skipped}")
 
     app.mount("/static", StaticFiles(directory=str(static_root)), name="static")
     app.mount("/media", StaticFiles(directory=str(media_root)), name="media")

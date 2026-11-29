@@ -67,6 +67,10 @@ Safety:
   so the page is not damaged by a bad response.
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import json
 import re
 from typing import Any, Dict, Optional, Tuple
@@ -256,7 +260,7 @@ class CoreEngineLibWordLlmAgentEffect(CoreEngineLibWordLlmAgentBase):
                 history=history,
             )
         except Exception as e:
-            print(f"[effect] dump request failed: {e}", flush=True)
+            logger.error(f"[effect] dump request failed: {e}", flush=True)
 
         # ---- build messages ----
         messages = [{"role": "system", "content": self.EFFECT_SYSTEM_PROMPT}]
@@ -272,7 +276,7 @@ class CoreEngineLibWordLlmAgentEffect(CoreEngineLibWordLlmAgentBase):
         try:
             raw = await provider.generate_completion(messages)
         except Exception as e:
-            print(f"[effect] LLM error: {e}", flush=True)
+            logger.error(f"[effect] LLM error: {e}", flush=True)
             return {
                 "message": f"⚠️ Ошибка LLM: {e}",
                 "html": None,
@@ -289,17 +293,16 @@ class CoreEngineLibWordLlmAgentEffect(CoreEngineLibWordLlmAgentBase):
                 raw_response=raw,
             )
         except Exception as e:
-            print(f"[effect] dump response failed: {e}", flush=True)
+            logger.error(f"[effect] dump response failed: {e}", flush=True)
 
         # ---- parse ----
         new_html = self._parse(raw, expected_selector=selector)
 
         # ---- safety: html must look like html AND keep the marker ----
         if not self._looks_like_html(new_html):
-            print(
+            logger.info(
                 f"[effect] model returned a non-html answer: "
                 f"{new_html[:120]!r}",
-                flush=True,
             )
             return {
                 "message": "⚠️ Модель вернула некорректный ответ. Попробуйте ещё раз.",
@@ -311,10 +314,9 @@ class CoreEngineLibWordLlmAgentEffect(CoreEngineLibWordLlmAgentBase):
         # ---- safety: the marker must be EXACTLY the expected one ----
         marker_ok, found_marker = self._check_marker(new_html, selector)
         if not marker_ok:
-            print(
+            logger.info(
                 f"[effect] marker mismatch: expected {selector!r}, "
                 f"found {found_marker!r} — refusing to send element_update",
-                flush=True,
             )
             return {
                 "message": (
@@ -398,10 +400,9 @@ class CoreEngineLibWordLlmAgentEffect(CoreEngineLibWordLlmAgentBase):
             last_reason = reason or "invalid response"
 
         if not svg:
-            print(
+            logger.info(
                 f"[effect-image] gave up after {_MAX_SVG_ATTEMPTS} attempts: "
                 f"{last_reason}",
-                flush=True,
             )
             return {
                 "message": "⚠️ Не удалось нарисовать иллюстрацию. Попробуйте ещё раз.",
@@ -429,10 +430,9 @@ class CoreEngineLibWordLlmAgentEffect(CoreEngineLibWordLlmAgentBase):
         # ---- safety: the marker must survive ----
         marker_ok, found_marker = self._check_marker(new_html, selector)
         if not marker_ok:
-            print(
+            logger.info(
                 f"[effect-image] marker mismatch: expected {selector!r}, "
                 f"found {found_marker!r} — refusing to send element_update",
-                flush=True,
             )
             return {
                 "message": (
@@ -502,7 +502,7 @@ class CoreEngineLibWordLlmAgentEffect(CoreEngineLibWordLlmAgentBase):
         try:
             raw = await provider.generate_completion(messages)
         except Exception as e:
-            print(f"[effect-image] LLM error: {e}", flush=True)
+            logger.error(f"[effect-image] LLM error: {e}", flush=True)
             return (None, f"LLM error: {e}")
 
         # ---- dump ----

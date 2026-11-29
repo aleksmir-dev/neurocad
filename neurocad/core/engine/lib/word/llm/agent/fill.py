@@ -22,6 +22,10 @@ Intermediate events: a single `step` event is emitted at the start
 result shape.
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from typing import Any, Dict, Optional
 
 from .base import CoreEngineLibWordLlmAgentBase
@@ -110,7 +114,7 @@ class CoreEngineLibWordLlmAgentFill(CoreEngineLibWordLlmAgentBase):
                 history=history,
             )
         except Exception as e:
-            print(f"[fill] dump request failed: {e}", flush=True)
+            logger.error(f"[fill] dump request failed: {e}", flush=True)
 
         # ---- build messages ----
         messages = [{"role": "system", "content": self.SYSTEM_PROMPT}]
@@ -126,7 +130,7 @@ class CoreEngineLibWordLlmAgentFill(CoreEngineLibWordLlmAgentBase):
         try:
             raw = await provider.generate_completion(messages)
         except Exception as e:
-            print(f"[fill] LLM error: {e}", flush=True)
+            logger.error(f"[fill] LLM error: {e}", flush=True)
             return {
                 "message": f"⚠️ Ошибка LLM: {e}",
                 "html": None,
@@ -143,7 +147,7 @@ class CoreEngineLibWordLlmAgentFill(CoreEngineLibWordLlmAgentBase):
                 raw_response=raw,
             )
         except Exception as e:
-            print(f"[fill] dump response failed: {e}", flush=True)
+            logger.error(f"[fill] dump response failed: {e}", flush=True)
 
         # ---- parse ----
         new_html = self._parse(raw)

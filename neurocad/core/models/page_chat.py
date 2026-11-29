@@ -87,6 +87,16 @@ class PageChat(Base):
         nullable=True,
     )
 
+    # Run this message belongs to (Run.id). NULL for messages that
+    # are not tied to an agent run (the user's own text, canned
+    # replies). Used by _find_active_run_id to resume a multi-step
+    # dialog (create / personal / doc / base / article / update).
+    run_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        nullable=True,
+        index=True,
+    )
+
     # Model that generated the reply (for assistant messages),
     # e.g. 'deepseek-chat'.
     model: Mapped[Optional[str]] = mapped_column(String(50))

@@ -47,6 +47,10 @@ Safety:
 The agent never touches the page HTML.
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import json
 import re
 from typing import Any, Dict, List, Optional
@@ -129,7 +133,7 @@ class CoreEngineLibWordLlmAgentRename(CoreEngineLibWordLlmAgentBase):
                 history=history,
             )
         except Exception as e:
-            print(f"[rename] dump request failed: {e}", flush=True)
+            logger.error(f"[rename] dump request failed: {e}", flush=True)
 
         # ---- build messages ----
         messages = [{"role": "system", "content": system_prompt}]
@@ -145,7 +149,7 @@ class CoreEngineLibWordLlmAgentRename(CoreEngineLibWordLlmAgentBase):
         try:
             raw = await provider.generate_completion(messages)
         except Exception as e:
-            print(f"[rename] LLM error: {e}", flush=True)
+            logger.error(f"[rename] LLM error: {e}", flush=True)
             return {
                 "message": f"⚠️ Ошибка LLM: {e}",
                 "css": None,
@@ -163,7 +167,7 @@ class CoreEngineLibWordLlmAgentRename(CoreEngineLibWordLlmAgentBase):
                 raw_response=raw,
             )
         except Exception as e:
-            print(f"[rename] dump response failed: {e}", flush=True)
+            logger.error(f"[rename] dump response failed: {e}", flush=True)
 
         # ---- parse ----
         parsed = self._parse_response(raw)
@@ -174,10 +178,9 @@ class CoreEngineLibWordLlmAgentRename(CoreEngineLibWordLlmAgentBase):
         # ---- validate the label ----
         clean_label = self._validate_label(new_label)
         if not clean_label:
-            print(
+            logger.info(
                 f"[rename] model did not return a usable new_label: "
                 f"{str(raw)[:160]!r}",
-                flush=True,
             )
             return {
                 "message": "⚠️ Не удалось подобрать новое название. Попробуйте ещё раз.",
@@ -320,10 +323,9 @@ class CoreEngineLibWordLlmAgentRename(CoreEngineLibWordLlmAgentBase):
             return ""
 
         if not _SVG_HINT_RE.search(s):
-            print(
+            logger.info(
                 f"[rename] new_media does not look like SVG "
                 f"(first 60 chars: {s[:60]!r}) — dropping",
-                flush=True,
             )
             return ""
 

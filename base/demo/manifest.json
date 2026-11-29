@@ -3,8 +3,8 @@
   "applied": false,
   "tables": [
     "modules",
-    "pages",
     "nav",
+    "pages",
     "access"
   ]
 }

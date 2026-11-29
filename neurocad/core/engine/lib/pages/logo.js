@@ -11,7 +11,7 @@
  * The button:
  *   1. reads the current "title" and "description" from the form
  *      (through getAllValues);
- *   2. POSTs to /core/engine/lib/llm/agents/_01_logo/generate;
+ *   2. POSTs to /core/engine/lib/llm/agents/_50_logo/generate;
  *   3. on success — writes the returned URL into the media field
  *      (setValue) so the hidden input and the preview update;
  *   4. on failure — shows the error under the field (showError).
@@ -22,11 +22,11 @@
  * No global state, no imports — the module is pure.
  */
 
-const LOGO_GENERATE_URL = '/core/engine/lib/llm/agents/_01_logo/generate';
+const LOGO_GENERATE_URL = '/core/engine/lib/llm/agents/_50_logo/generate';
 
 export function makeLogoGeneratorButton() {
     return {
-        label: 'Генерировать',
+        label: 'Генерировать логотип',
         className: 'edit-media-btn-generate',
         onClick: async ({ getAllValues, setValue, showError, clearError, button }) => {
             const values = getAllValues() || {};

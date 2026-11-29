@@ -12,6 +12,10 @@ NOTE: temporary bootstrap for 0.1.x.
 Later this will be replaced by a web UI (module tree + JSON editor).
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import json
 from pathlib import Path
 
@@ -41,7 +45,7 @@ async def ensure_modules(mod_root: Path, log=None) -> int:
                 message=f"mod_root does not exist: {mod_root}",
             )
         else:
-            print(f"[Modules] mod_root does not exist: {mod_root}")
+            logger.info(f"[Modules] mod_root does not exist: {mod_root}")
         return 0
 
     created = 0
@@ -83,6 +87,6 @@ async def ensure_modules(mod_root: Path, log=None) -> int:
     if log:
         await log.log_info(target="modules", message=f"created={created}")
     else:
-        print(f"[Modules] created={created}")
+        logger.info(f"[Modules] created={created}")
 
     return created

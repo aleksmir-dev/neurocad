@@ -99,11 +99,11 @@ class CoreEngineLibWordLlmAgentCreatePage(CoreEngineLibWordLlmAgentBase):
 
     name = "create_page"
 
-    STEP_MAX_TOKENS = 8192
-    PLAN_MAX_TOKENS = 512
-    REVIEW_MAX_TOKENS = 8192
-    EDIT_MAX_TOKENS = 32000
-    DIALOG_MAX_TOKENS = 512
+    STEP_MAX_TOKENS = 200000
+    PLAN_MAX_TOKENS = 200000
+    REVIEW_MAX_TOKENS = 200000
+    EDIT_MAX_TOKENS = 200000
+    DIALOG_MAX_TOKENS = 200000
 
     #: Whether to run the QA pass after each generated section.
     #: Set to False to save tokens / time at the cost of possible

@@ -17,6 +17,10 @@ does NOT abort the run — the SVG stays in the page HTML, it just is
 not added to the palette).
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import traceback
 
 from .service import CoreEngineLibWordImagesService
@@ -41,6 +45,6 @@ def save_generated_svg(svg: str, alt: str = "", source: str = "llm") -> str | No
         )
         return result.get("id")
     except Exception as e:
-        print(f"[ImageStore] save_generated_svg failed: {e}", flush=True)
-        print(traceback.format_exc(), flush=True)
+        logger.error(f"[ImageStore] save_generated_svg failed: {e}", flush=True)
+        logger.error(traceback.format_exc(), flush=True)
         return None

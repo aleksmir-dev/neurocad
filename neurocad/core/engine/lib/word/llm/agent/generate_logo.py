@@ -70,7 +70,7 @@ BASE_DELAY = 2.0
 #: SVG is well under 2k tokens. Passing a small explicit cap keeps
 #: the model from drifting into long prose or reasoning that pushes
 #: the SVG out of the response window.
-MAX_TOKENS = 2048
+MAX_TOKENS = 200000
 
 #: Substrings in the error text that mark a transient failure
 #: worth retrying. Matched against the whole error string.

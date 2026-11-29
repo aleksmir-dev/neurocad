@@ -1,5 +1,9 @@
 # neurocad/core/engine/lib/word/llm/dumper.py
 
+
+import logging
+
+logger = logging.getLogger(__name__)
 """
 Dump every prompt sent to the LLM and the raw response back to disk.
 
@@ -93,9 +97,8 @@ class CoreEngineLibWordLlmDumper:
                 f.write(header)
                 f.write(content or "")
         except Exception as e:
-            print(
+            logger.error(
                 f"[dumper] failed to write {filename} for run={run_id}: {e!r}",
-                flush=True,
             )
 
     # ============================================

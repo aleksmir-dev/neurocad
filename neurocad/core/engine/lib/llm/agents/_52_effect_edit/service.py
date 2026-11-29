@@ -87,7 +87,9 @@ class CoreEngineLibLlmAgentsEffectEditService:
         last_reason = ""
         for attempt in range(DEFAULT_JSON_RETRIES + 1):
             try:
-                raw = await provider.generate_completion(prompt)
+                raw = await provider.generate_completion(
+                    [{"role": "system", "content": prompt}],
+                )
             except Exception as e:
                 await log.log_error(
                     target="llm._52_effect_edit",

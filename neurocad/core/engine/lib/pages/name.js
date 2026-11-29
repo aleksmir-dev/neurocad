@@ -45,11 +45,37 @@
  *   - 200 with data.error != null → showError(data.error)
  *   - 200 with data.title/desc    → setValueByKey + clearError
  */
-export function makeNameGeneratorButton() {
+//: Field that receives the result and shows the error, per mode.
+const MODE_TARGET = {
+    title: 'title',
+    description: 'description',
+};
+
+/**
+ * Build one of the two name-generator buttons.
+ *
+ * @param {"title"|"description"} [mode="both"]
+ *   - "title"       — «Генерировать наименование» (field `title`);
+ *   - "description" — «Генерировать описание» (field `description`);
+ *   - omitted/"both" — legacy combined button (writes both fields).
+ */
+export function makeNameGeneratorButton(mode = 'both') {
+    const isTitle = mode === 'title';
+    const isDesc = mode === 'description';
+    const targetKey = MODE_TARGET[mode] || 'description';
+
     return {
-        label: '✨ Генерировать',
+        label: isTitle
+            ? 'Генерировать наименование'
+            : isDesc
+                ? 'Генерировать описание'
+                : '✨ Генерировать',
         className: 'edit-media-btn-generate',
-        title: 'Сгенерировать название и описание',
+        title: isTitle
+            ? 'Сгенерировать наименование'
+            : isDesc
+                ? 'Сгенерировать описание'
+                : 'Сгенерировать название и описание',
         onClick: async (ctx) => {
             const { title = '', description = '' } = ctx.getAllValues();
             const pageId = (typeof ctx.pageId === 'number' && ctx.pageId > 0)
@@ -60,7 +86,7 @@ export function makeNameGeneratorButton() {
             const prevLabel = btn.textContent;
             btn.disabled = true;
             btn.textContent = 'Генерирую…';
-            ctx.clearErrorByKey('description');
+            ctx.clearErrorByKey(targetKey);
 
             try {
                 const resp = await fetch(
@@ -105,28 +131,42 @@ export function makeNameGeneratorButton() {
 
                 // Soft LLM failure: success: true but data.error set.
                 if (data.error) {
-                    ctx.showErrorByKey('description', String(data.error));
+                    ctx.showErrorByKey(targetKey, String(data.error));
                     return;
                 }
 
                 // Success — write back whatever we got.
-                if (data.title) {
-                    ctx.setValueByKey('title', String(data.title));
-                }
-                if (data.description) {
-                    ctx.setValueByKey('description', String(data.description));
-                }
-
-                if (!data.title && !data.description) {
-                    ctx.showErrorByKey(
-                        'description',
-                        'Модель не вернула название и описание',
-                    );
+                // Write back only what this button is responsible for.
+                if (isTitle) {
+                    if (data.title) {
+                        ctx.setValueByKey('title', String(data.title));
+                    } else {
+                        ctx.showErrorByKey('title', 'Модель не вернула наименование');
+                    }
+                } else if (isDesc) {
+                    if (data.description) {
+                        ctx.setValueByKey('description', String(data.description));
+                    } else {
+                        ctx.showErrorByKey('description', 'Модель не вернула описание');
+                    }
+                } else {
+                    if (data.title) {
+                        ctx.setValueByKey('title', String(data.title));
+                    }
+                    if (data.description) {
+                        ctx.setValueByKey('description', String(data.description));
+                    }
+                    if (!data.title && !data.description) {
+                        ctx.showErrorByKey(
+                            'description',
+                            'Модель не вернула название и описание',
+                        );
+                    }
                 }
             } catch (e) {
                 console.error('[makeNameGeneratorButton] generate failed:', e);
                 ctx.showErrorByKey(
-                    'description',
+                    targetKey,
                     e?.message || 'Не удалось сгенерировать',
                 );
             } finally {

@@ -46,9 +46,9 @@
  * by BaseCardsEdit either next to the label (standard fields) or
  * between "Выбрать" / "Очистить" (media fields):
  *
- *   - logo         → makeLogoGeneratorButton()   (generate logo)
- *   - description  → makeNameGeneratorButton()   (generate title +
- *                    description from the current title / description)
+ *   - title        → makeNameGeneratorButton('title')        (generate name)
+ *   - description  → makeNameGeneratorButton('description')  (generate description)
+ *   - logo         → makeLogoGeneratorButton()               (generate logo)
  *
  * Both factories are injected from pages.js so this file stays
  * free of HTTP / LLM logic — it only declares which buttons exist.
@@ -71,6 +71,7 @@ export function buildFields({
             minLength: 1,
             maxLength: 255,
             placeholder: 'Введите заголовок статьи',
+            extraButtons: [ makeNameGeneratorButton('title') ],
         },
         {
             key: 'card_type',
@@ -88,7 +89,7 @@ export function buildFields({
             maxLength: 500,
             rows: 3,
             placeholder: 'Описание (необязательно)',
-            extraButtons: [ makeNameGeneratorButton() ],
+            extraButtons: [ makeNameGeneratorButton('description') ],
         },
         {
             key: 'url',

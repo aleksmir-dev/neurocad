@@ -25,6 +25,10 @@ Three responsibilities:
 All three are read-only and never raise.
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from typing import Dict, List, Optional
 
 
@@ -53,7 +57,7 @@ class HistoryMixin:
         try:
             rows = await CoreEngineLibWordLlmService.load_chat_history(page_id)
         except Exception as e:
-            print(f"[ws-history] load failed for page {page_id}: {e}", flush=True)
+            logger.error(f"[ws-history] load failed for page {page_id}: {e}", flush=True)
             return []
 
         limit = self.HISTORY_LIMIT
@@ -64,6 +68,8 @@ class HistoryMixin:
                 "role": m["role"],
                 "content": m["content"],
                 "is_quest": int(m.get("is_quest") or 0),
+                "hypothesis": m.get("hypothesis"),
+                "run_id": m.get("run_id"),
             }
             for m in tail
             if m.get("role") in ("user", "assistant") and m.get("content")
@@ -96,7 +102,7 @@ class HistoryMixin:
                 return page.content or None
 
         except Exception as e:
-            print(f"[ws] load current page html failed: {e}", flush=True)
+            logger.error(f"[ws] load current page html failed: {e}", flush=True)
             return None
 
         return None
@@ -128,7 +134,7 @@ class HistoryMixin:
                 return page.css or None
 
         except Exception as e:
-            print(f"[ws] load current page css failed: {e}", flush=True)
+            logger.error(f"[ws] load current page css failed: {e}", flush=True)
             return None
 
         return None

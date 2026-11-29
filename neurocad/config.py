@@ -212,7 +212,7 @@ class Settings(BaseSettings):
     DEEPSEEK_MODEL: str = "deepseek-flash"
 
     # Max output tokens.
-    DEEPSEEK_MAX_OUTPUT_TOKENS: int = 12000
+    DEEPSEEK_MAX_OUTPUT_TOKENS: int = 200000
 
     # Request timeout (seconds).
     DEEPSEEK_TIMEOUT: int = 150

@@ -9,6 +9,10 @@ are refused. Uses a small FAQ + rules block — no vector search yet.
 No page modifications: returns html=None and selector=None.
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from typing import Any, Dict, Optional
 
 from .base import CoreEngineLibWordLlmAgentBase
@@ -131,7 +135,7 @@ LLM-ЧАТ
                 history=history,
             )
         except Exception as e:
-            print(f"[help] dump request failed: {e}", flush=True)
+            logger.error(f"[help] dump request failed: {e}", flush=True)
 
         # ---- build messages ----
         messages = [{"role": "system", "content": self.FAQ}]
@@ -147,7 +151,7 @@ LLM-ЧАТ
         try:
             raw = await provider.generate_completion(messages)
         except Exception as e:
-            print(f"[help] LLM error: {e}", flush=True)
+            logger.error(f"[help] LLM error: {e}", flush=True)
             return {
                 "message": "Не удалось получить ответ. Попробуйте ещё раз.",
                 "html": None,
@@ -164,7 +168,7 @@ LLM-ЧАТ
                 raw_response=raw,
             )
         except Exception as e:
-            print(f"[help] dump response failed: {e}", flush=True)
+            logger.error(f"[help] dump response failed: {e}", flush=True)
 
         answer = (raw or "").strip()
         if not answer:

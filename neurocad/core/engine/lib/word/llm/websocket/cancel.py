@@ -42,6 +42,10 @@ They are now regular methods on a mixin, so they are called as
 Namespace: CoreEngineLibWordLlmWS (via Base + mixins)
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import asyncio
 from typing import Dict
 
@@ -105,7 +109,7 @@ class CancelMixin:
                 message="Отменено пользователем",
             )
         except Exception as e:
-            print(f"[ws-cancel] failed to update run {run_id}: {e}", flush=True)
+            logger.error(f"[ws-cancel] failed to update run {run_id}: {e}", flush=True)
 
         await self._safe_send(websocket, {"type": "cancelled", "run_id": run_id})
 
@@ -132,7 +136,7 @@ class CancelMixin:
                 error=message,
             )
         except Exception as e:
-            print(f"[ws-error] failed to update run {run_id}: {e}", flush=True)
+            logger.error(f"[ws-error] failed to update run {run_id}: {e}", flush=True)
 
         await self._safe_send(websocket, {"type": "error", "message": message})
 

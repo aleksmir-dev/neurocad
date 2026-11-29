@@ -1,5 +1,9 @@
 # neurocad/utils/routes.py
 
+
+import logging
+
+logger = logging.getLogger(__name__)
 from typing import Optional
 
 from fastapi import FastAPI, Request
@@ -119,7 +123,7 @@ async def _robots_for_slug(slug: str) -> str:
                 return ROBOTS_CLOSED
             return user.robots_3 or ROBOTS_CLOSED
     except Exception as e:
-        print(f"[Engine] robots_3 lookup failed for {slug!r}: {e}")
+        logger.error(f"[Engine] robots_3 lookup failed for {slug!r}: {e}")
         return ROBOTS_CLOSED
 
     return ROBOTS_CLOSED
@@ -151,7 +155,7 @@ async def _robots_for_custom_domain(host: str) -> str:
                 return ROBOTS_CLOSED
             return user.robots_2 or ROBOTS_CLOSED
     except Exception as e:
-        print(f"[Engine] robots_2 lookup failed for {host!r}: {e}")
+        logger.error(f"[Engine] robots_2 lookup failed for {host!r}: {e}")
         return ROBOTS_CLOSED
 
     return ROBOTS_CLOSED

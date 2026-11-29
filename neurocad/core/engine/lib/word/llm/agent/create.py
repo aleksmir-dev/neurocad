@@ -48,6 +48,10 @@ anything that is NOT a section-like container is wrapped in
 are left untouched.
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -449,4 +453,4 @@ class CoreEngineLibWordLlmAgentCreate(CoreEngineLibWordLlmAgentBase):
         except Exception:
             pass
         # Fallback: stdout
-        print(f"[create] effect catalog error: {message}", flush=True)
+        logger.error(f"[create] effect catalog error: {message}", flush=True)

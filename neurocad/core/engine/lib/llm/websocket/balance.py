@@ -105,6 +105,54 @@ class BalanceMixin:
         )
 
     # ============================================
+    # RUN TERMINATION (error / cancelled)
+    # ============================================
+    @staticmethod
+    async def _mark_run(run_id, status: str, message: str = "", error: str = "") -> None:
+        """Persist a terminal Run status. Best-effort."""
+        if run_id is None:
+            return
+        try:
+            from neurocad.core.models.base import Run
+            from neurocad.utils.sqlite import get_db_sqlite
+
+            async for session in get_db_sqlite():
+                stmt = select(Run).where(Run.id == run_id)
+                run = (await session.execute(stmt)).scalar_one_or_none()
+                if run is not None:
+                    run.status = status
+                    if message:
+                        run.message = message
+                    if error:
+                        run.error = error
+                    run.updated_at = datetime.now()
+                    await session.commit()
+                break
+        except Exception:
+            pass
+
+    async def _finish_error(self, websocket, run_id, message: str) -> None:
+        """Send an error frame + done and mark the run as failed."""
+        await self._mark_run(run_id, "failed", error=message)
+        await self._safe_send(
+            websocket, {"type": "error", "message": message},
+        )
+        await self._safe_send(
+            websocket, {"type": "done", "run_id": run_id},
+        )
+
+    async def _finish_cancelled(self, websocket, run_id) -> None:
+        """Send a cancelled frame + done and mark the run as cancelled."""
+        await self._mark_run(run_id, "cancelled", message="Отменено")
+        await self._safe_send(
+            websocket,
+            {"type": "assistant_message", "content": "Отменено."},
+        )
+        await self._safe_send(
+            websocket, {"type": "done", "run_id": run_id},
+        )
+
+    # ============================================
     # BALANCE GUARD
     # ============================================
 

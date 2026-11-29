@@ -1416,6 +1416,14 @@
       "source": "logo",
       "builtin": false,
       "order": 1790
+    },
+    {
+      "id": "img-a111b9c2",
+      "alt": "Спешелти-кофейня «Тёплый угол»",
+      "file": "files/img-a111b9c2.svg",
+      "source": "logo",
+      "builtin": false,
+      "order": 1800
     }
   ]
 }

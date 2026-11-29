@@ -33,6 +33,10 @@ Sub-routers:
 Namespace: CoreEngineLibWord*
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, Request
 from fastapi.responses import JSONResponse
 from typing import List, Optional
@@ -453,10 +457,10 @@ async def upload_word_assets(
     form = await request.form()
 
     # ===== LOGGING =====
-    print("=" * 60)
-    print("[UPLOAD] POST /assets/upload")
-    print("[UPLOAD] Content-Type:", request.headers.get("content-type"))
-    print("[UPLOAD] form keys:", list(form.keys()))
+    logger.info("=" * 60)
+    logger.info("[UPLOAD] POST /assets/upload")
+    logger.info("[UPLOAD] Content-Type:", request.headers.get("content-type"))
+    logger.info("[UPLOAD] form keys:", list(form.keys()))
 
     # ===== HELPER: detect UploadFile without isinstance =====
     def is_upload_file(obj) -> bool:
@@ -470,16 +474,16 @@ async def upload_word_assets(
     # ===== COLLECT FILES =====
     all_files: List[UploadFile] = []
     for key, value in form.multi_items():
-        print(f"[UPLOAD]   {key} → type={type(value).__name__}")
+        logger.info(f"[UPLOAD]   {key} → type={type(value).__name__}")
         if is_upload_file(value):
             all_files.append(value)
-            print(f"[UPLOAD]     ✔ UploadFile: name={value.filename}, "
+            logger.info(f"[UPLOAD]     ✔ UploadFile: name={value.filename}, "
                   f"content_type={value.content_type}")
         else:
-            print(f"[UPLOAD]     ✘ not a file: {value!r}")
+            logger.info(f"[UPLOAD]     ✘ not a file: {value!r}")
 
-    print("[UPLOAD] Total files:", len(all_files))
-    print("=" * 60)
+    logger.info("[UPLOAD] Total files:", len(all_files))
+    logger.info("=" * 60)
 
     # ===== AUTHORIZATION =====
     current_user = await get_current_user(request)

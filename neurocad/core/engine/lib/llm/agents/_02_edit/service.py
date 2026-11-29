@@ -162,7 +162,7 @@ class CoreEngineLibLlmAgentsEditService:
 
     @classmethod
     async def _chat(cls, provider: Any, messages: List[Dict[str, Any]]) -> str:
-        raw = await provider.generate_completion(messages, max_tokens=8192)
+        raw = await provider.generate_completion(messages, max_tokens=200000)
         cls._check_finish_reason(raw)
 
         if isinstance(raw, str):
@@ -656,8 +656,16 @@ class CoreEngineLibLlmAgentsEditService:
 
         messages = [
             {"role": "system", "content": sys_prompt},
-            {"role": "user", "content": user_prompt},
         ]
+        # The current message may be a terse reply to a clarifying
+        # question («да»). Without the preceding turns the model has no
+        # idea WHAT to change and answers with empty html/css.
+        for m in (request.history or [])[-6:]:
+            role = m.get("role")
+            content = (m.get("content") or "").strip()
+            if role in ("user", "assistant") and content:
+                messages.append({"role": role, "content": content})
+        messages.append({"role": "user", "content": user_prompt})
 
         data = await cls._chat_json_with_retry(
             provider, messages, stage="patch",
@@ -723,8 +731,43 @@ class CoreEngineLibLlmAgentsEditService:
             new_css = cls._validate_css(css_raw)
             if new_css:
                 new_css = cls._reject_global_class_selectors(new_css, state)
+
             if not new_html and not new_css:
-                raise ValueError("Модель вернула пустые html и css")
+                # A terse reply like «да» gives the model nothing to
+                # act on. Ask once more with an explicit instruction
+                # built from the whole dialog instead of failing.
+                retry_messages = [
+                    *messages,
+                    {
+                        "role": "user",
+                        "content": (
+                            "Ты вернул пустые html и css — правка не "
+                            "применена. Выделен элемент "
+                            f"`{state.selector}`. Задача из диалога — "
+                            "исправить его. Что именно нужно сделать с "
+                            "этим элементом? Верни JSON с непустым "
+                            "`html` (полный внешний HTML элемента) и/или "
+                            "`css` (только правила для этого "
+                            "элемента). Только JSON."
+                        ),
+                    },
+                ]
+                data = await cls._chat_json_with_retry(
+                    provider, retry_messages, stage="patch_retry",
+                    events=events, emit=emit, log=log,
+                )
+                new_html = cls._validate_html(data.get("html"))
+                new_css = cls._validate_css(data.get("css"))
+                if new_css:
+                    new_css = cls._reject_global_class_selectors(new_css, state)
+                selector = (
+                    (data.get("selector") or selector or state.selector)
+                ).strip() or state.selector
+                if not new_html and not new_css:
+                    raise ValueError(
+                        "Модель вернула пустые html и css — попробуйте "
+                        "сформулировать правку иначе."
+                    )
 
         if not state.before_html:
             state.before_html = state.outer_html
@@ -837,14 +880,32 @@ class CoreEngineLibLlmAgentsEditService:
             # (soft-delete) and, on SQLite, holds a writer lock until
             # commit. If it runs BEFORE _create_run(), the INSERT can
             # hit "database is locked".
-            if request.run_id is None:
+            run = None
+            if request.run_id is not None:
+                # The client may hold a stale run_id: a run of another
+                # agent, a soft-deleted run, or a run from before a
+                # server restart. Continuing is impossible — fall back
+                # to a fresh run instead of failing the whole request
+                # with "Run не найден".
+                try:
+                    run = await cls._load_run(session, request.run_id, user_id)
+                except (ValueError, PermissionError) as e:
+                    if log:
+                        await log.log_warning(
+                            target="llm._02_edit",
+                            message=(
+                                f"stale run_id={request.run_id} ({e}), "
+                                f"starting a new run"
+                            ),
+                        )
+                    run = None
+
+            if run is None:
                 run = await cls._create_run(
                     session, user_id,
                     page_id=request.page_id if hasattr(request, "page_id") else None,
                     log=log,
                 )
-            else:
-                run = await cls._load_run(session, request.run_id, user_id)
 
             await cls._maybe_cleanup(log=log)
 

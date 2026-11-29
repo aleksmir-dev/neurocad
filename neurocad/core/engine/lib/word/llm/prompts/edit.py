@@ -68,6 +68,10 @@ Safety:
   then skips the update entirely, so the effect file is not damaged.
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -155,7 +159,7 @@ class CoreEngineLibWordLlmAgentEdit(CoreEngineLibWordLlmAgentBase):
                 history=history,
             )
         except Exception as e:
-            print(f"[edit] dump request failed: {e}", flush=True)
+            logger.error(f"[edit] dump request failed: {e}", flush=True)
 
         # ---- build messages ----
         messages = [{"role": "system", "content": system_prompt}]
@@ -171,7 +175,7 @@ class CoreEngineLibWordLlmAgentEdit(CoreEngineLibWordLlmAgentBase):
         try:
             raw = await provider.generate_completion(messages)
         except Exception as e:
-            print(f"[edit] LLM error: {e}", flush=True)
+            logger.error(f"[edit] LLM error: {e}", flush=True)
             return {
                 "message": f"⚠️ Ошибка LLM: {e}",
                 "css": None,
@@ -189,7 +193,7 @@ class CoreEngineLibWordLlmAgentEdit(CoreEngineLibWordLlmAgentBase):
                 raw_response=raw,
             )
         except Exception as e:
-            print(f"[edit] dump response failed: {e}", flush=True)
+            logger.error(f"[edit] dump response failed: {e}", flush=True)
 
         # ---- parse: css + optional new_id / new_label ----
         # This handles three shapes:
@@ -201,10 +205,9 @@ class CoreEngineLibWordLlmAgentEdit(CoreEngineLibWordLlmAgentBase):
         )
 
         if not css:
-            print(
+            logger.info(
                 f"[edit] model returned a non-css answer: "
                 f"{str(raw)[:160]!r}",
-                flush=True,
             )
             return {
                 "message": "⚠️ Модель вернула некорректный ответ. Попробуйте ещё раз.",
@@ -358,26 +361,23 @@ class CoreEngineLibWordLlmAgentEdit(CoreEngineLibWordLlmAgentBase):
             return (None, None)
 
         if new_id == current_id:
-            print(
+            logger.info(
                 f"[edit] model proposed the same id as current "
                 f"({new_id}) — ignoring rename",
-                flush=True,
             )
             return (None, None)
 
         if not EFFECT_ID_RE.match(new_id):
-            print(
+            logger.info(
                 f"[edit] model proposed an invalid new_id "
                 f"({new_id!r}) — ignoring rename",
-                flush=True,
             )
             return (None, None)
 
         if new_id in existing_ids:
-            print(
+            logger.info(
                 f"[edit] model proposed an already-taken new_id "
                 f"({new_id!r}) — ignoring rename. existing: {existing_ids}",
-                flush=True,
             )
             return (None, None)
 

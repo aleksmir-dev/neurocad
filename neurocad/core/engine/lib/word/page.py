@@ -41,6 +41,10 @@ the service along.
 Namespace: CoreEngineLibWordPage*
 """
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any
 
@@ -80,7 +84,7 @@ async def get_by_datetime(
     try:
         dt_start = datetime.strptime(f"{date}{time}", "%Y%m%d%H%M%S")
     except ValueError as e:
-        print(f"[Word] Invalid date/time: {date} {time} — {e}")
+        logger.info(f"[Word] Invalid date/time: {date} {time} — {e}")
         return None
 
     dt_end = dt_start + timedelta(seconds=1)

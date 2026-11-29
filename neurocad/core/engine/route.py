@@ -1,5 +1,9 @@
 # neurocad/core/engine/route.py
 
+
+import logging
+
+logger = logging.getLogger(__name__)
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from neurocad.utils.templates import templates, STATIC_VERSION
@@ -87,7 +91,7 @@ async def _extract_current_user(request: Request):
         # 401 from the dependency — guest.
         return None
     except Exception as e:
-        print(f"[Engine] auth extraction failed: {e}")
+        logger.error(f"[Engine] auth extraction failed: {e}")
         return None
 
 
@@ -515,7 +519,7 @@ async def engine_module(request: Request, module_path: str):
             auth_required = config.get('auth_required', False)
             auth_redirect = config.get('auth_redirect', None)
     except Exception as e:
-        print(f"[Engine] Error loading config for {module_path}: {e}")
+        logger.error(f"[Engine] Error loading config for {module_path}: {e}")
 
     # ===== nav_id =====
     # Priority:
@@ -555,7 +559,7 @@ async def engine_module(request: Request, module_path: str):
                         nav_id = nav.id
                     break
         except Exception as e:
-            print(f"[Engine] nav_id resolution failed: {e}")
+            logger.error(f"[Engine] nav_id resolution failed: {e}")
             nav_id = None
 
     return templates.TemplateResponse(

@@ -508,7 +508,9 @@ export class LegalModal {
         const btn = this._overlay?.querySelector('[data-action="legal-generate"]');
         if (!btn) return;
 
-        const allowGenerate = this._which !== 'contacts';
+        // Generation is available for all three documents: _56_contacts
+        // builds the structure and leaves the real details to the user.
+        const allowGenerate = true;
         btn.disabled = !allowGenerate;
 
         if (allowGenerate) {

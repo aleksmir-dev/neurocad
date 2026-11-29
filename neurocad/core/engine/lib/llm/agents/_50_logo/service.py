@@ -46,7 +46,7 @@ class CoreEngineLibLlmAgentsLogoService:
     BASE_DELAY: float = 2.0
 
     #: Cap on max_tokens for the logo call.
-    MAX_TOKENS: int = 2048
+    MAX_TOKENS: int = 200000
 
     #: Substrings in the error text that mark a transient failure.
     RETRY_MARKERS: Tuple[str, ...] = (

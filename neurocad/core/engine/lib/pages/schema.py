@@ -111,6 +111,9 @@ class CoreEngineLibPagesItemUpdate(BaseModel):
     logo: Optional[str] = None
     content: Optional[str] = None
     content_json: Optional[str] = None
+    # Page CSS produced by the LLM editor (Style Manager / chat).
+    # Without it the generated styles never reach the page body.
+    css: Optional[str] = None
     is_active: Optional[int] = None
 
     # External URL. Set to a non-empty string to turn the page into

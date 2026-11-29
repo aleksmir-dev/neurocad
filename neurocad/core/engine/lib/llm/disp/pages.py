@@ -270,6 +270,10 @@ class PagesMixin:
                             "next_action": "section",
                             "section_name": target,
                             "section_order": order,
+                            # Total number of sections and the 1-based
+                            # index — the chat panel shows «Шаг N/M».
+                            "step": order,
+                            "total": len(state.sections),
                             "html": result.get("html") or "",
                             "css": result.get("css") or "",
                             "done": state.all_sections_done(),
@@ -362,6 +366,9 @@ class PagesMixin:
                 stage="next",
                 prompt=user_message or "",
                 run_id=run_id,
+                # page_id is required: the agent inserts Run(page_id=...)
+                # and runs.page_id is NOT NULL.
+                page_id=page_id,
                 history=history,
                 source="chat",
                 selection=selection,
@@ -618,7 +625,28 @@ class PagesMixin:
             section_names = list(getattr(constants_mod, section_names_attr, []))
 
         async for session in get_db_sqlite():
-            if run_id is None:
+            run = None
+            if run_id is not None:
+                # A stale run_id (another agent's run, a soft-deleted
+                # run, or a run from before a server restart) cannot be
+                # continued. Start a fresh run instead of failing the
+                # whole request with "Run не найден".
+                try:
+                    run = await cls._load_agent_run(
+                        session, run_id, agent_module, user_id,
+                    )
+                except (ValueError, PermissionError) as e:
+                    if log:
+                        await log.log_warning(
+                            target="llm.disp.pages",
+                            message=(
+                                f"{agent_module}: stale run_id={run_id} "
+                                f"({e}), starting a new run"
+                            ),
+                        )
+                    run = None
+
+            if run is None:
                 run = await cls._create_agent_run(
                     session,
                     agent_name=agent_module,
@@ -626,10 +654,6 @@ class PagesMixin:
                     page_id=page_id,
                     empty_state=AgentState().to_dict(),
                     log=log,
-                )
-            else:
-                run = await cls._load_agent_run(
-                    session, run_id, agent_module, user_id,
                 )
 
             state = AgentState.from_dict(
@@ -660,6 +684,10 @@ class PagesMixin:
                         else None
                     ),
                     state=state.to_dict(),
+                    # The whole dialog goes with every step: a terse
+                    # reply («да») is meaningless without the earlier
+                    # turns that the router asked about.
+                    history=list(history or []),
                 )
                 if current_html is not None and step_count == 1:
                     req_kwargs["current_html"] = current_html
@@ -741,6 +769,10 @@ class PagesMixin:
                             "next_action": "section",
                             "section_name": target,
                             "section_order": order,
+                            # Total number of sections and the 1-based
+                            # index — the chat panel shows «Шаг N/M».
+                            "step": order,
+                            "total": len(state.sections),
                             "html": result.get("html") or "",
                             "css": result.get("css") or "",
                             "done": state.all_sections_done(),
@@ -749,10 +781,22 @@ class PagesMixin:
                     continue
 
             final_html = state.html
-            final_css = "\n\n".join(
-                state.css_by_section.get(name, "")
-                for name in section_names
-            )
+            # `section_names` comes from the agent's SECTION_NAMES
+            # constant; agents without one (_09_update) keep their
+            # page CSS in a single document keyed by state.sections.
+            css_keys = section_names or list(getattr(state, "sections", []) or [])
+            if css_keys:
+                final_css = "\n\n".join(
+                    state.css_by_section.get(name, "")
+                    for name in css_keys
+                )
+            else:
+                final_css = ""
+            # Agents that keep one global CSS document (_09_update)
+            # expose the same chunk under every section key: keep one.
+            doc_css = getattr(state, "new_css", "") or ""
+            if doc_css.strip() and not css_keys:
+                final_css = doc_css
             run.status = "done"
             run.final_html = final_html
             run.state_json = json.dumps(state.to_dict(), ensure_ascii=False)

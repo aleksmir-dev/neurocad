@@ -22,7 +22,7 @@ MAX_ATTEMPTS = 3
 BASE_DELAY = 2.0
 
 #: Cap on max_tokens for the contacts call.
-MAX_TOKENS = 4096
+MAX_TOKENS = 200000
 
 #: Minimum length of the generated text (chars). Shorter → retry.
 MIN_TEXT_LEN = 80
