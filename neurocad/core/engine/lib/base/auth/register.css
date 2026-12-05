@@ -1,18 +1,41 @@
 /* app/core/engine/lib/base/auth/register.css */
 
+/* The registration form is the tallest auth screen (six fields + captcha).
+ * On short viewports (1024x600, 1280x720, 1366x768) a centred, fixed-height
+ * block pushed the submit button under the site footer, so it could not be
+ * clicked at all.
+ *
+ * Layout: the block takes the available height and lets the body scroll,
+ * the form grows with its content and never gets clipped.
+ * `align-items: center` is kept for tall screens; `min-height: 0` on the
+ * body is required for the inner overflow to work inside a flex item. */
 .core-engine-lib-base-auth-register {
     width: 100%;
-    height: 100%;
+    /* `height: 100%` here made the block exactly as tall as `main`
+     * while its content was taller (627px vs 597px on 1280x720):
+     * the content overflowed and landed under the footer instead of
+     * scrolling. `flex: 1 1 auto` + `min-height: 0` lets the block fill
+     * the available space and gives `overflow-y: auto` a real height
+     * to scroll against. */
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    /* `safe center`: центрирует, когда места хватает, и не срезает
+     * верх контента, когда его больше, чем экран (1024x600). */
+    justify-content: safe center;
     align-items: center;
     padding: 20px;
     box-sizing: border-box;
+    overflow-y: auto;
 }
 
 .core-engine-lib-base-auth-register .auth-modal-body {
     width: 100%;
     max-width: 400px;
+    min-height: 0;
+    /* Never squash: on short screens the block scrolls instead. */
+    flex-shrink: 0;
 }
 
 .core-engine-lib-base-auth-register .auth-error {
@@ -25,12 +48,13 @@
     margin-bottom: 16px;
 }
 
+/* The form itself no longer scrolls: the parent block owns the
+ * scrolling. A 70vh cap here is what clipped the submit button on
+ * 1024x600 / 1280x720 / 1366x768 screens. */
 .core-engine-lib-base-auth-register .auth-form {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    max-height: 70vh;
-    overflow-y: auto;
     padding-right: 4px;
 }
 

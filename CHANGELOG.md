@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.42] - 2026-12-05
+- **Fixed a blocker: the signup form's submit button was unreachable on short screens.** `.auth-form` was capped at `max-height: 70vh` inside a `height: 100%` block, so on 1024x600, 1280x720 and 1366x768 (the most common laptop resolution) the «Зарегистрироваться» button ended up under the site footer — `document.elementFromPoint` returned the footer, and the button could not be clicked at all. The block now sizes with `flex: 1 1 auto` + `min-height: 0`, centres with `justify-content: safe center` and owns the scrolling; the form no longer clips itself. Verified in a real browser at six viewport sizes.
+- `LLM_MOCK` now defaults to `0` in `.env.example`, with a comment explaining why production must never ship with `1`: the mock provider only answers the three legacy prompts and returns `{"error": "unknown prompt"}` for everything else, so the chat router answers «не смог определить агента» and no agent runs.
+- `DEEPSEEK_MAX_OUTPUT_TOKENS` raised from 12000 to 200000 in `.env.example`. At 12000 the base layout of an eight-section page is cut off mid-JSON and the agent fails.
+
 ## [1.0.41] - 2026-12-05
 - `_wrap_side_layout` normalised the non-existent `<sidebar>` tag only after the early return for an already-wrapped `.layout`. Models that emit the container themselves kept the invalid tag, which browsers ignore — the side menu rendered as bare text. Normalisation now runs first, so both a generated container and a model-made one are safe. Verified with a live run of `thaiyoga.ru`: zero invalid tags.
 
@@ -213,6 +218,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [1.0.7]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.4...v1.0.5
+[1.0.42]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.41...v1.0.42
+[1.0.41]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.40...v1.0.41
+[1.0.40]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.39...v1.0.40
 [1.0.4]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.1...v1.0.2
