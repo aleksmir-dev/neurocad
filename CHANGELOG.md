@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.40] - 2026-12-05
+- Fixed a blocker that stopped **every** custom domain from getting a certificate: `_tls_probe` is a `@staticmethod` but called `CaddyMixin._log(...)`, which lives on `CommonMixin`. The call raised `AttributeError`, the error was swallowed as a failed probe, and on-demand TLS was never approved. Verified live: `thaiyoga.ru` and `aident.ru` now return «Сертификат выпущен».
+- Base template (`_07_base`) now produces a real two-column layout. With `sidebar` selected there was no common parent for `sidebar` and `content`, so the sections were glued one under another and the side menu stretched across the full page width — the layout looked broken on every generated site. `_wrap_side_layout` wraps the pair into `<div class='layout'>`, and the prompt now asks for the matching grid rules in the `sidebar` CSS.
+- `sidebar` is now chosen by the model from the brief instead of being added by default: catalog / documentation / blog with rubrics get it, a landing or a simple corporate page does not.
+- `_07_base` accepts the non-existent `<sidebar>` tag: some model responses emit `<sidebar class='sidebar'>` instead of `<aside>`, which browsers ignore — the tag is normalised to `<aside>` before assembly.
+- Base prompt: replaced the blanket «no dark backgrounds» rule with explicit contrast guidance (dark text on light background, a visible accent colour), so generated pages stop producing beige-on-beige compositions.
+
 ## [1.0.39] - 2026-11-29
 - Added the page-update agent (`_09_update`): brief → detect → styles → effects ×N → content ×N → svg ×N → done, with a new service, route, three missing prompts and a dispatcher-compatible state.
 - All 15 LLM agents are now routed: enabled the 10 HTTP routers that were commented out with TODOs.

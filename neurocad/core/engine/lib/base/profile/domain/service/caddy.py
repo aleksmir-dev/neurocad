@@ -244,7 +244,13 @@ class CaddyMixin:
 
         ok, message = await asyncio.get_event_loop().run_in_executor(None, _probe)
 
-        CaddyMixin._log(
+        # _tls_probe — @staticmethod, поэтому cls недоступен: зовём helper
+        # через CommonMixin, где он и объявлен. Прямой
+        # CaddyMixin._log(...) падал с AttributeError и срывал всю
+        # TLS-проверку домена — сертификат при этом не выпускался.
+        from .common import CommonMixin
+
+        CommonMixin._log(
             log, "info",
             f"_tls_probe: {domain} (timeout={int(timeout)}s) → "
             f"{'ok' if ok else 'fail'}: {message}",

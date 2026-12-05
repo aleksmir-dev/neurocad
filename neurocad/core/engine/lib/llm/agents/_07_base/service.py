@@ -50,6 +50,50 @@ class CoreEngineLibLlmAgentsBaseService:
     # ------------------------------------------------------------------ #
     # debug
     # ------------------------------------------------------------------ #
+    @staticmethod
+    def _wrap_side_layout(html: str, sections: List[str]) -> str:
+        """Обернуть sidebar и content в общий контейнер .layout.
+
+        Без общего родителя две колонки не могут стоять рядом: секции
+        склеиваются подряд, и боковое меню занимает всю ширину страницы.
+        Обёртка даёт grid, правила для которого агент кладёт в CSS секции
+        sidebar. Если модель сама сделала .layout — не трогаем.
+        """
+        if "sidebar" not in sections or "content" not in sections:
+            return html
+        if "class='layout'" in html or 'class="layout"' in html:
+            return html
+
+        # модель иногда пишет <sidebar class='sidebar'> — такого тега в HTML
+        # нет, браузер его проигнорирует; приводим к <aside>
+        html = re.sub(r"<sidebar(\s[^>]*)?>", r"<aside\1>", html)
+        html = html.replace("</sidebar>", "</aside>")
+
+        side = re.search(
+            r"<aside[^>]*class=['\"]sidebar['\"][^>]*>.*?</aside>", html, re.S
+        )
+        content = re.search(
+            r"<main[^>]*data-slot=['\"]content['\"][^>]*>.*?</main>", html, re.S
+        )
+        if side is None or content is None:
+            return html
+
+        bread = min(side.start(), content.start())
+        head = html[:bread]
+        middle = html[bread:max(side.end(), content.end())]
+        tail = html[max(side.end(), content.end()):]
+
+        # внутри обрезка могут остаться чужие пробелы — они безвредны
+        middle = middle.replace(side.group(0), "", 1).replace(content.group(0), "", 1)
+
+        block = (
+            "<div class='layout'>\n"
+            f"{side.group(0)}\n"
+            f"{content.group(0)}\n"
+            "</div>"
+        )
+        return f"{head}{middle.strip()}\n{block}{tail}"
+
     @classmethod
     def _dump_debug(cls, stage: str, content: str) -> None:
         try:
@@ -413,6 +457,12 @@ class CoreEngineLibLlmAgentsBaseService:
             html_parts.append(chunk)
 
         state.html = "\n".join(html_parts)
+
+        # Раскладка «две колонки»: у sidebar нет общего родителя с content,
+        # поэтому склеенные подряд секции встают друг под другом, и меню
+        # растягивается на всю ширину. Оборачиваем пару в контейнер
+        # .layout — CSS для него агент отдаёт в секции sidebar.
+        state.html = cls._wrap_side_layout(state.html, cleaned)
 
         # ---- parse "css" ----
         raw_css = data.get("css") or {}
