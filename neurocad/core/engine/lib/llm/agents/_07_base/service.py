@@ -59,15 +59,20 @@ class CoreEngineLibLlmAgentsBaseService:
         Обёртка даёт grid, правила для которого агент кладёт в CSS секции
         sidebar. Если модель сама сделала .layout — не трогаем.
         """
-        if "sidebar" not in sections or "content" not in sections:
-            return html
-        if "class='layout'" in html or 'class="layout"' in html:
+        if "sidebar" not in sections:
             return html
 
         # модель иногда пишет <sidebar class='sidebar'> — такого тега в HTML
-        # нет, браузер его проигнорирует; приводим к <aside>
+        # нет, браузер его проигнорирует; приводим к <aside>. Делаем это ДО
+        # проверки на готовый .layout: модель нередко сама оборачивает секции,
+        # и тогда ранний выход оставлял невалидный тег на странице.
         html = re.sub(r"<sidebar(\s[^>]*)?>", r"<aside\1>", html)
         html = html.replace("</sidebar>", "</aside>")
+
+        if "class='layout'" in html or 'class="layout"' in html:
+            return html
+        if "content" not in sections:
+            return html
 
         side = re.search(
             r"<aside[^>]*class=['\"]sidebar['\"][^>]*>.*?</aside>", html, re.S

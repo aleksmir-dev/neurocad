@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.41] - 2026-12-05
+- `_wrap_side_layout` normalised the non-existent `<sidebar>` tag only after the early return for an already-wrapped `.layout`. Models that emit the container themselves kept the invalid tag, which browsers ignore — the side menu rendered as bare text. Normalisation now runs first, so both a generated container and a model-made one are safe. Verified with a live run of `thaiyoga.ru`: zero invalid tags.
+
 ## [1.0.40] - 2026-12-05
 - Fixed a blocker that stopped **every** custom domain from getting a certificate: `_tls_probe` is a `@staticmethod` but called `CaddyMixin._log(...)`, which lives on `CommonMixin`. The call raised `AttributeError`, the error was swallowed as a failed probe, and on-demand TLS was never approved. Verified live: `thaiyoga.ru` and `aident.ru` now return «Сертификат выпущен».
 - Base template (`_07_base`) now produces a real two-column layout. With `sidebar` selected there was no common parent for `sidebar` and `content`, so the sections were glued one under another and the side menu stretched across the full page width — the layout looked broken on every generated site. `_wrap_side_layout` wraps the pair into `<div class='layout'>`, and the prompt now asks for the matching grid rules in the `sidebar` CSS.
