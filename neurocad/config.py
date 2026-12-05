@@ -105,7 +105,14 @@ class Settings(BaseSettings):
     SUPERADMIN_LOGIN: str = "admin"
 
     # Default superadmin password.
-    SUPERADMIN_PASSWORD: str = ""
+    #
+    # Must NOT be empty: on the very first start there is no .env yet
+    # (ensure_workdirs() writes it later), so this value is what the
+    # admin account is created with. An empty default produced an admin
+    # whose password was "", and the login form cannot accept an empty
+    # password — the account was unusable on every fresh install.
+    # Same reasoning as TEST_PASSWORD below.
+    SUPERADMIN_PASSWORD: str = "admin"
 
     # Test user login (created on first run).
     TEST_LOGIN: str = "test"

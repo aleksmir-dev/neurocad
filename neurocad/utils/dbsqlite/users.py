@@ -19,6 +19,12 @@ from ...utils.log import Log
 from ...config import settings
 
 
+#: Hash of the empty string. Bootstrap accounts created by the buggy
+#: default carried exactly this value, so it is safe to recognise and
+#: replace — a real password can never hash to it.
+_EMPTY_PASSWORD_HASH = get_hash_string("")
+
+
 async def ensure_user(
     session: AsyncSession,
     login: str,
@@ -29,20 +35,42 @@ async def ensure_user(
 ) -> User:
     """
     Check whether a user with this login exists.
-    If not — create it. If yes — promote to superadmin if needed.
+    If not — create it. If yes — promote to superadmin if needed and
+    heal the bootstrap accounts whose password ended up empty.
+
+    The empty-password case is real history, not theory: releases up to
+    1.0.42 shipped `SUPERADMIN_PASSWORD = ""` in config.py, so on the very
+    first start (no .env on disk yet) the admin was created with an empty
+    password, and the login form cannot submit an empty password. The
+    account was bricked forever on every fresh install. Since the password
+    liveness check below only ever touches the two bootstrap accounts
+    (`ensure_default_users` passes their logins), a password the operator
+    changed manually is never overwritten.
     """
     stmt = select(User).where(User.login == login)
     result = await session.execute(stmt)
     existing_user = result.scalar_one_or_none()
 
     if existing_user:
+        changed = False
+
         if is_superadmin and not existing_user.is_superadmin:
             existing_user.is_superadmin = True
+            changed = True
+
+        # Heal a bootstrap account left with an empty password
+        # (see the docstring). Never touches a real password: only the
+        # hash of an empty string (or a missing hash) is replaced.
+        if password and existing_user.password in ("", _EMPTY_PASSWORD_HASH):
+            existing_user.password = get_hash_string(password)
+            changed = True
+
+        if changed:
             await session.commit()
             if log:
                 log.log_info_sync(
                     target="sqlite-users",
-                    message=f"Пользователь '{login}' повышен до суперадмина",
+                    message=f"Пользователь '{login}': обновлены поля",
                 )
         else:
             if log:

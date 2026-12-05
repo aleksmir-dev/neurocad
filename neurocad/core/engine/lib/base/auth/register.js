@@ -314,9 +314,18 @@ export class BaseAuthRegister {
         const raw = (this.loginInput?.value || '').trim();
         this._loginAvailable = null;
 
-        // Too short → don't hit the server, show a local hint.
+        // Too short → don't hit the server, but DO explain why the
+        // button stays disabled. Hiding the hint left the user with a
+        // greyed-out button and no clue what was wrong.
         if (raw.length < MIN_LOGIN_LENGTH) {
-            this._setLoginStatus(null, null);
+            if (!raw) {
+                this._setLoginStatus(null, null);
+            } else {
+                this._setLoginStatus(
+                    'invalid',
+                    `Логин должен быть не короче ${MIN_LOGIN_LENGTH} символов`,
+                );
+            }
             this._updateSubmitState();
             return;
         }
@@ -343,7 +352,14 @@ export class BaseAuthRegister {
         const raw = (this.loginInput?.value || '').trim();
         if (raw.length < MIN_LOGIN_LENGTH) {
             this._loginAvailable = null;
-            this._setLoginStatus(null, null);
+            if (!raw) {
+                this._setLoginStatus(null, null);
+            } else {
+                this._setLoginStatus(
+                    'invalid',
+                    `Логин должен быть не короче ${MIN_LOGIN_LENGTH} символов`,
+                );
+            }
             this._updateSubmitState();
             return;
         }

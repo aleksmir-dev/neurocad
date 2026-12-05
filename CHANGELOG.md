@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.43] - 2026-12-05
+- **Fixed the admin account being created with an empty password on every fresh install.** `SUPERADMIN_PASSWORD` defaulted to `""` in `config.py` while `TEST_PASSWORD` defaulted to `"test"`. On the first start there is no `.env` on disk yet (`ensure_workdirs()` writes it later), so the admin was created with `hash("")` — and the login form cannot submit an empty password. The account was unusable, and on the second start `ensure_user` only reported «уже существует», never repairing it. The default is now `"admin"`, and `ensure_user` heals a bootstrap account that still carries the empty-password hash, replacing it with the configured value. A password the operator changed manually is never touched.
+- **The signup form now explains why «Зарегистрироваться» is disabled.** A login shorter than 8 characters silently hid the hint under the field, so the user saw a greyed-out button with no explanation. The form now shows «Логин должен быть не короче 8 символов» as soon as a non-empty short login is typed (and on blur), instead of hiding the status line.
+
 ## [1.0.42] - 2026-12-05
 - **Fixed a blocker: the signup form's submit button was unreachable on short screens.** `.auth-form` was capped at `max-height: 70vh` inside a `height: 100%` block, so on 1024x600, 1280x720 and 1366x768 (the most common laptop resolution) the «Зарегистрироваться» button ended up under the site footer — `document.elementFromPoint` returned the footer, and the button could not be clicked at all. The block now sizes with `flex: 1 1 auto` + `min-height: 0`, centres with `justify-content: safe center` and owns the scrolling; the form no longer clips itself. Verified in a real browser at six viewport sizes.
 - `LLM_MOCK` now defaults to `0` in `.env.example`, with a comment explaining why production must never ship with `1`: the mock provider only answers the three legacy prompts and returns `{"error": "unknown prompt"}` for everything else, so the chat router answers «не смог определить агента» and no agent runs.
@@ -218,6 +222,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [1.0.7]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.4...v1.0.5
+[1.0.43]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.42...v1.0.43
 [1.0.42]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.41...v1.0.42
 [1.0.41]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.40...v1.0.41
 [1.0.40]: https://github.com/aleksmir-dev/neurocad/compare/v1.0.39...v1.0.40
